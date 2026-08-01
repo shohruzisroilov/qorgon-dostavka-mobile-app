@@ -1,103 +1,115 @@
 import { Redirect } from 'expo-router';
-import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { RoleName } from '@/api/types';
+import { syncIdentity } from '@/auth/sync-identity';
 import { useNeedsOnboarding } from '@/auth/use-onboarding';
-import { signOut, useSession } from '@/auth/use-session';
-import { Colors, FontSize, Radius, Spacing } from '@/theme/tokens';
+import { useSession } from '@/auth/use-session';
+import {
+  ActionErrorBanner,
+  ConnectionBanner,
+  ErrorState,
+  LiveBanner,
+  LoadingState,
+} from '@/components/states';
+import { isAppRole } from '@/lib/roles';
+import { useLive } from '@/realtime/realtime-provider';
+import { CourierDashboard } from '@/screens/courier-dashboard';
+import { CustomerDashboard } from '@/screens/customer-dashboard';
+import { StoreDashboard } from '@/screens/store-dashboard';
+import { useAppState, useOrderActions } from '@/state/use-app-state';
+import { Colors, FontSize, Spacing } from '@/theme/tokens';
 
 /**
- * VAQTINCHALIK EKRAN.
+ * Bosh ekran — rolga qarab tegishli panelni ochadi.
  *
- * Hozircha faqat sessiya to'g'ri o'rnatilganini ko'rsatadi — rol,
- * mahalla va ruxsatlar backend'dan qanday kelgan bo'lsa, shundayligicha.
- * Rol dashboardlari (mijoz / do'kon / kuryer) keyingi bosqichda shu
- * ekran o'rniga keladi.
+ * ══════════════════════════════════════════════════════════════════════
+ *  Bu fayl faqat ULAGICH: darvozalar, umumiy karkas (sarlavha,
+ *  bannerlar, tortib yangilash) va rol tanlovi. Panellarning o'zi
+ *  `screens/` da yashaydi.
+ *
+ *  Rol tanlovi bitta joyda bo'lgani uchun yangi rol qo'shilganda
+ *  qayerni o'zgartirish kerakligi shubhasiz.
+ * ══════════════════════════════════════════════════════════════════════
  */
-
-const ROLE_LABEL: Record<RoleName, string> = {
-  [RoleName.CUSTOMER]: 'Mijoz',
-  [RoleName.STORE_OWNER]: 'Do\'kon egasi',
-  [RoleName.COURIER]: 'Kuryer',
-  [RoleName.ADMIN]: 'Administrator',
-  [RoleName.SUPER_ADMIN]: 'Bosh administrator',
-};
-
 export default function HomeScreen() {
   const { profile, isSignedIn } = useSession();
   const needsOnboarding = useNeedsOnboarding();
-  const [signingOut, setSigningOut] = useState(false);
+  const app = useAppState();
+  const actions = useOrderActions();
+  const live = useLive();
+
+  // Rol serverda o'zgargan bo'lishi mumkin — ilova yopiq turganda
+  // administrator uni kuryer qilib tayinlagan bo'lsa, bu ekran shuni
+  // birinchi bo'lib bilishi kerak.
+  useEffect(() => {
+    void syncIdentity();
+  }, []);
 
   if (!isSignedIn || !profile) return <Redirect href="/login" />;
+  if (!isAppRole(profile.role.role)) return <Redirect href="/unsupported-role" />;
 
   // Mahallasiz mijoz uchun bu ekranning ma'nosi yo'q — do'konlar
   // ro'yxati baribir 403 qaytaradi.
   if (needsOnboarding) return <Redirect href="/onboarding" />;
 
-  const { user, role, permissions } = profile;
-  const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ');
-
-  const handleSignOut = async () => {
-    setSigningOut(true);
-    try {
-      await signOut();
-    } finally {
-      // Muvaffaqiyatli chiqishda bu komponent allaqachon almashtirilgan
-      // bo'ladi; xato bo'lsa tugma yana bosiladigan holatga qaytadi.
-      setSigningOut(false);
-    }
-  };
+  const firstName = profile.user.firstName;
 
   return (
-    <SafeAreaView style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.greeting}>Assalomu alaykum,</Text>
-        <Text style={styles.name}>{fullName}</Text>
-
-        <View style={styles.card}>
-          <Row label="Rol" value={ROLE_LABEL[role.role] ?? role.role} />
-          {role.neighborhoodName ? (
-            <Row label="Mahalla" value={role.neighborhoodName.trim()} />
+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={app.isRefreshing}
+            onRefresh={app.refresh}
+            tintColor={Colors.brand}
+            colors={[Colors.brand]}
+          />
+        }>
+        {/*
+          Sarlavhada tugma YO'Q: profilga o'tish pastdagi panelda va
+          uni bu yerda takrorlash foydalanuvchini "ikkalasi bir joyga
+          olib boradimi?" deb o'ylantirardi.
+        */}
+        <View style={styles.top}>
+          <Text style={styles.greeting}>Salom, {firstName}</Text>
+          {profile.role.neighborhoodName ? (
+            <Text style={styles.neighborhood}>{profile.role.neighborhoodName.trim()}</Text>
           ) : null}
-          {user.telegramUsername ? (
-            <Row label="Telegram" value={`@${user.telegramUsername}`} />
-          ) : null}
-          {user.phoneNumber ? <Row label="Telefon" value={user.phoneNumber} /> : null}
         </View>
 
-        <Text style={styles.sectionTitle}>Ruxsatlar ({permissions.length})</Text>
-        <View style={styles.card}>
-          {permissions.map((permission) => (
-            <Text key={permission} style={styles.permission}>
-              {permission}
-            </Text>
-          ))}
-        </View>
+        {/* ── Bannerlar ─────────────────────────────────────────── */}
+        <ConnectionBanner status={live.realtimeStatus} />
 
-        <Pressable
-          accessibilityRole="button"
-          disabled={signingOut}
-          onPress={handleSignOut}
-          style={({ pressed }) => [styles.signOut, pressed && styles.pressed]}>
-          {signingOut ? (
-            <ActivityIndicator color={Colors.stop} />
-          ) : (
-            <Text style={styles.signOutText}>Chiqish</Text>
-          )}
-        </Pressable>
+        {live.notification ? (
+          <LiveBanner
+            message={live.notification.message}
+            sub={live.notification.sub}
+            urgent={live.notification.urgent}
+            onDismiss={live.dismissNotification}
+          />
+        ) : null}
+
+        {actions.error ? (
+          <ActionErrorBanner message={actions.error} onDismiss={actions.clearError} />
+        ) : null}
+
+        {/* ── Rol paneli ────────────────────────────────────────── */}
+        {app.initialLoading ? (
+          <LoadingState />
+        ) : app.loadError ? (
+          <ErrorState description={app.loadError} onRetry={app.refresh} />
+        ) : app.isStoreOwner ? (
+          <StoreDashboard app={app} actions={actions} timers={live.orderTimers} />
+        ) : app.isCourier ? (
+          <CourierDashboard app={app} actions={actions} timers={live.orderTimers} />
+        ) : (
+          <CustomerDashboard app={app} actions={actions} timers={live.orderTimers} />
+        )}
       </ScrollView>
     </SafeAreaView>
-  );
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.row}>
-      <Text style={styles.rowLabel}>{label}</Text>
-      <Text style={styles.rowValue}>{value}</Text>
-    </View>
   );
 }
 
@@ -108,69 +120,19 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: Spacing.xl,
-    gap: Spacing.md,
+    gap: Spacing.lg,
+    paddingBottom: 90,
+  },
+  top: {
+    gap: 2,
   },
   greeting: {
-    color: Colors.inkMuted,
-    fontSize: FontSize.body,
-  },
-  name: {
     color: Colors.ink,
     fontSize: FontSize.displayMd,
     fontWeight: '700',
-    marginBottom: Spacing.sm,
   },
-  card: {
-    backgroundColor: Colors.surface,
-    borderColor: Colors.border,
-    borderWidth: 1,
-    borderRadius: Radius.lg,
-    padding: Spacing.lg,
-    gap: Spacing.sm,
-  },
-  sectionTitle: {
+  neighborhood: {
     color: Colors.inkMuted,
     fontSize: FontSize.label,
-    fontWeight: '600',
-    marginTop: Spacing.md,
-  },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: Spacing.md,
-  },
-  rowLabel: {
-    color: Colors.inkFaint,
-    fontSize: FontSize.label,
-  },
-  rowValue: {
-    color: Colors.ink,
-    fontSize: FontSize.label,
-    fontWeight: '500',
-    flexShrink: 1,
-    textAlign: 'right',
-  },
-  permission: {
-    color: Colors.inkMuted,
-    fontSize: FontSize.caption,
-    fontFamily: 'monospace',
-  },
-  signOut: {
-    marginTop: Spacing.xl,
-    height: 48,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.stop,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  signOutText: {
-    color: Colors.stop,
-    fontSize: FontSize.body,
-    fontWeight: '600',
-  },
-  pressed: {
-    opacity: 0.75,
   },
 });

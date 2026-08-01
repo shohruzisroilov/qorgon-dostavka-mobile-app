@@ -1,7 +1,15 @@
 import { useSyncExternalStore } from 'react';
 
 import { logout } from '@/api/auth';
-import { clearSession, getProfile, isHydrated, subscribe, type SessionProfile } from './session-store';
+import {
+  clearSession,
+  getProfile,
+  getSessionEndReason,
+  isHydrated,
+  subscribe,
+  type SessionEndReason,
+  type SessionProfile,
+} from './session-store';
 
 /**
  * Sessiyani React'ga bog'laydi.
@@ -34,6 +42,16 @@ export function useSession(): SessionState {
     isSignedIn: profile !== null,
     isLoading: !hydrated,
   };
+}
+
+/**
+ * Sessiya majburan tugagan bo'lsa — sababi, aks holda `null`.
+ *
+ * Faqat login ekraniga kerak: u shu asosda "nega bu yerdaman?" degan
+ * savolga javob beradi.
+ */
+export function useSessionEndReason(): SessionEndReason | null {
+  return useSyncExternalStore(subscribe, getSessionEndReason, getSessionEndReason);
 }
 
 /**

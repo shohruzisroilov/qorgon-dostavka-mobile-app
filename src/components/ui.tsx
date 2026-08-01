@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import {
   ActivityIndicator,
   Pressable,
@@ -7,9 +8,11 @@ import {
   View,
   type KeyboardTypeOptions,
   type StyleProp,
+  type TextStyle,
   type ViewStyle,
 } from 'react-native';
 
+import { tapFeedback } from '@/realtime/alert';
 import { Colors, FontSize, Radius, Spacing } from '@/theme/tokens';
 
 /**
@@ -71,6 +74,36 @@ export function SecondaryButton({ label, onPress, disabled }: ButtonProps) {
   );
 }
 
+/**
+ * Qaytarib bo'lmaydigan amal: bekor qilish, rad etish, voz kechish.
+ *
+ * Asosiy tugmadan RANGI bilan farq qiladi va shaklan ham to'ldirilgan
+ * emas — foydalanuvchi uni bexosdan bosib yubormasligi kerak.
+ */
+export function DangerButton({ label, onPress, loading, disabled, style }: ButtonProps) {
+  const inactive = loading || disabled;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!inactive }}
+      disabled={inactive}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.dangerButton,
+        pressed && styles.pressed,
+        inactive && styles.inactive,
+        style,
+      ]}>
+      {loading ? (
+        <ActivityIndicator color={Colors.stop} />
+      ) : (
+        <Text style={styles.dangerButtonText}>{label}</Text>
+      )}
+    </Pressable>
+  );
+}
+
 export function TextButton({ label, onPress, disabled }: ButtonProps) {
   return (
     <Pressable
@@ -97,6 +130,10 @@ interface FieldProps {
   keyboardType?: KeyboardTypeOptions;
   maxLength?: number;
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
+  /** Kiritish maydonining o'zi uchun — masalan kodni markazga tekislash. */
+  style?: StyleProp<TextStyle>;
+  /** Sabab kabi uzun matnlar uchun — bir necha qatorli maydon. */
+  multiline?: boolean;
 }
 
 export function Field({
@@ -110,6 +147,8 @@ export function Field({
   keyboardType,
   maxLength,
   autoCapitalize = 'sentences',
+  style,
+  multiline = false,
 }: FieldProps) {
   return (
     <View style={styles.field}>
@@ -124,10 +163,16 @@ export function Field({
         maxLength={maxLength}
         autoCapitalize={autoCapitalize}
         autoCorrect={false}
+        multiline={multiline}
+        // Android'da ko'p qatorli maydon matnni vertikal markazga
+        // qo'yadi — yozish tepadan boshlanishi kerak.
+        textAlignVertical={multiline ? 'top' : 'center'}
         style={[
           styles.input,
+          multiline && styles.inputMultiline,
           error ? styles.inputError : null,
           !editable && styles.inactive,
+          style,
         ]}
       />
       {error ? (
@@ -180,6 +225,39 @@ export function PickerField({
         <Text style={styles.pickerChevron}>⌄</Text>
       </Pressable>
       {error ? <Text style={styles.fieldError}>{error}</Text> : null}
+    </View>
+  );
+}
+
+// ── Sarlavha ───────────────────────────────────────────────────────
+
+/**
+ * Ichki ekran sarlavhasi — orqaga tugmasi bilan.
+ *
+ * Navigatorning o'z sarlavhasi o'chirilgan (`headerShown: false`),
+ * chunki uning ko'rinishi platformaga qarab o'zgaradi va qorong'i
+ * temaga moslash uchun baribir qo'lda bo'yash kerak bo'lardi. Shu
+ * komponent ikkala platformada bir xil chiqadi.
+ */
+export function ScreenHeader({ title, onBack }: { title: string; onBack?: () => void }) {
+  return (
+    <View style={styles.header}>
+      {onBack ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Orqaga"
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          onPress={() => {
+            tapFeedback();
+            onBack();
+          }}
+          style={({ pressed }) => [styles.backButton, pressed && styles.backButtonPressed]}>
+          <Ionicons name="chevron-back" size={22} color={Colors.ink} style={styles.backIconFix} />
+        </Pressable>
+      ) : null}
+      <Text style={styles.headerTitle} numberOfLines={1}>
+        {title}
+      </Text>
     </View>
   );
 }
@@ -260,8 +338,25 @@ const styles = StyleSheet.create({
     color: Colors.ink,
     fontSize: FontSize.body,
   },
+  inputMultiline: {
+    minHeight: 96,
+    paddingTop: Spacing.md,
+  },
   inputError: {
     borderColor: Colors.stop,
+  },
+  dangerButton: {
+    borderColor: Colors.stop,
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dangerButtonText: {
+    color: Colors.stop,
+    fontSize: FontSize.label,
+    fontWeight: '600',
   },
   fieldHint: {
     color: Colors.inkFaint,
@@ -291,6 +386,38 @@ const styles = StyleSheet.create({
     color: Colors.inkMuted,
     fontSize: FontSize.title,
     marginTop: -8,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+  },
+  backButton: {
+    width: 44,
+    height: 44,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.surface,
+    borderColor: Colors.border,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  backButtonPressed: {
+    backgroundColor: Colors.surfaceRaised,
+    borderColor: Colors.brand,
+    transform: [{ scale: 0.94 }],
+  },
+  backIconFix: {
+    marginLeft: -1,
+  },
+  headerTitle: {
+    color: Colors.ink,
+    fontSize: FontSize.title,
+    fontWeight: '700',
+    flexShrink: 1,
+    letterSpacing: -0.3,
   },
   card: {
     backgroundColor: Colors.surface,

@@ -71,6 +71,46 @@ export interface AuthSessionDto {
   permissions: string[];
 }
 
+/**
+ * `GET /auth/me` dagi rol.
+ *
+ * ══════════════════════════════════════════════════════════════════════
+ *  DIQQAT: bu `RoleAssignmentDto` EMAS — unda `neighborhoodName` YO'Q,
+ *  o'rniga `status` bor.
+ *
+ *  Sabab serverda: login javobi DTO quradi va mahalla nomini alohida
+ *  so'rov bilan qo'shadi, `/auth/me` esa ichki `AuthContext.activeRole`
+ *  ni borligicha qaytaradi (`auth.routes.ts`).
+ *
+ *  Ikkalasini bir tip deb hisoblash jimgina yo'qotishga olib keladi:
+ *  sinxronizatsiyadan keyin mahalla nomi ekrandan g'oyib bo'lardi.
+ * ══════════════════════════════════════════════════════════════════════
+ */
+export interface ActiveRoleDto {
+  userRoleId: string;
+  role: RoleName;
+  /** Amalda har doim `ACTIVE`: faol bo'lmagan rol `/auth/me` gacha yetmaydi. */
+  status: string;
+  neighborhoodId: string | null;
+  storeId: string | null;
+  courierId: string | null;
+}
+
+/**
+ * `GET /auth/me` javobi — sessiyaning O'ZGARUVCHAN qismi.
+ *
+ * Foydalanuvchi maydonlari (ism, telefon) bu yerda YO'Q: ular kamdan
+ * kam o'zgaradi va o'zgarganda `PATCH /users/me` javobidan olinadi.
+ * Rol va ruxsatlar esa foydalanuvchidan MUSTAQIL o'zgaradi —
+ * administrator tayinlaydi yoki taklif kodi almashtiradi.
+ */
+export interface AuthMeDto {
+  userId: string;
+  telegramId: string | null;
+  role: ActiveRoleDto;
+  permissions: string[];
+}
+
 // ─────────────────────────────────────────────────────────────────────
 // Qurilma logini
 // ─────────────────────────────────────────────────────────────────────
@@ -143,6 +183,242 @@ export interface UpdateMyProfileInput {
   lastName?: string | null;
   phoneNumber?: string;
   neighborhoodId?: string;
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Taklif kodi
+// ─────────────────────────────────────────────────────────────────────
+
+/** Kod uzunligi — server ham aynan shuncha kutadi. */
+export const INVITE_CODE_LENGTH = 8;
+
+/**
+ * Kod muvaffaqiyatli ishlatilgandagi javob — YANGI rol.
+ *
+ * Ilova bundan foydalanmaydi (rolni `/auth/me` dan qayta o'qiymiz,
+ * chunki RUXSATLAR ham o'zgargan bo'ladi), lekin kontraktni ochiq
+ * yozib qo'yamiz: javobda nima kelishini bilib turish kerak.
+ */
+export interface RedeemedInviteDto {
+  userRoleId: string;
+  role: RoleName;
+  neighborhoodId: string;
+  neighborhoodName: string;
+  storeId: string | null;
+  storeName: string | null;
+  courierId: string | null;
+  courierName: string | null;
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Sahifalash
+// ─────────────────────────────────────────────────────────────────────
+
+/** Ro'yxat javoblarida `data` yonida keladi. */
+export interface PaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface Page<T> {
+  data: T[];
+  meta?: PaginationMeta;
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Do'kon
+// ─────────────────────────────────────────────────────────────────────
+
+export const StoreStatus = {
+  ACTIVE: 'ACTIVE',
+  INACTIVE: 'INACTIVE',
+} as const;
+
+export type StoreStatus = (typeof StoreStatus)[keyof typeof StoreStatus];
+
+export interface StoreDto {
+  id: string;
+  name: string;
+  category: string | null;
+  status: StoreStatus;
+  phoneNumber: string | null;
+  address: string | null;
+  neighborhoodId: string;
+  /**
+   * Do'konchi ishni boshlaganmi.
+   *
+   * Yopiq do'kon mijoz ro'yxatida ham KO'RINADI, faqat tanlab
+   * bo'lmaydi — u yerdaligini bilgan mijoz keyinroq qaytadi.
+   */
+  isOpen: boolean;
+  imageUrl: string | null;
+}
+
+/** `GET /stores/me` — do'kon egasining o'z do'koni. */
+export interface MyStoreDto extends StoreDto {
+  neighborhoodName: string;
+  openedAt: string | null;
+  activeOrderCount: number;
+  /** Tasdiqlash kutayotgan buyurtmalar — ekranning asosiy signali. */
+  pendingOrderCount: number;
+  createdAt: string;
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Kuryer
+// ─────────────────────────────────────────────────────────────────────
+
+export interface CourierDto {
+  id: string;
+  fullName: string;
+  phoneNumber: string | null;
+  vehicleType: string | null;
+  status: string;
+  isOnline: boolean;
+  neighborhoodId: string;
+  neighborhoodName?: string;
+  activeOrderCount?: number;
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Buyurtma
+// ─────────────────────────────────────────────────────────────────────
+
+export const OrderStatus = {
+  NEW: 'NEW',
+  WAITING_FOR_STORE: 'WAITING_FOR_STORE',
+  STORE_ACCEPTED: 'STORE_ACCEPTED',
+  COURIER_SEARCHING: 'COURIER_SEARCHING',
+  COURIER_ASSIGNED: 'COURIER_ASSIGNED',
+  IN_PROGRESS: 'IN_PROGRESS',
+  COMPLETED: 'COMPLETED',
+  CANCELLED: 'CANCELLED',
+} as const;
+
+export type OrderStatus = (typeof OrderStatus)[keyof typeof OrderStatus];
+
+/** Buyurtma hali "tirik" — ekranda alohida ajratiladi. */
+export const ACTIVE_ORDER_STATUSES: readonly OrderStatus[] = [
+  OrderStatus.NEW,
+  OrderStatus.WAITING_FOR_STORE,
+  OrderStatus.STORE_ACCEPTED,
+  OrderStatus.COURIER_SEARCHING,
+  OrderStatus.COURIER_ASSIGNED,
+  OrderStatus.IN_PROGRESS,
+];
+
+export interface OrderDto {
+  id: string;
+  /** 6 xonali, mijozga ko'rsatiladi. */
+  orderCode: string;
+  status: OrderStatus;
+  storeId: string;
+  storeName: string;
+  storePhone: string | null;
+  courierId: string | null;
+  courierName: string | null;
+  courierPhone: string | null;
+  /**
+   * Mijoz kontakti — SHARTLI.
+   *
+   * Faqat shu buyurtma do'koni, unga tayinlangan kuryer va adminlar
+   * ko'radi; qolganlarga `null` keladi. Ya'ni bu maydonni yashirish
+   * client ishi emas — server allaqachon hal qilgan.
+   */
+  customerName: string | null;
+  customerPhone: string | null;
+  neighborhoodId: string;
+  subtotalAmount: string;
+  deliveryFee: string;
+  totalAmount: string;
+  deliveryAddress: string | null;
+  customerNote: string | null;
+  createdAt: string;
+  /** Taymer shu bo'yicha hisoblanadi. Faqat kutish bosqichida to'ldirilgan. */
+  expiresAt: string | null;
+  confirmedAt: string | null;
+  /** `null` — kuryer hali do'kondan olmagan va voz kechishi mumkin. */
+  pickedUpAt: string | null;
+  completedAt: string | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+  courierSearchFailedAt: string | null;
+}
+
+export interface OrderStatusHistoryDto {
+  id: string;
+  fromStatus: OrderStatus | null;
+  toStatus: OrderStatus;
+  note: string | null;
+  createdAt: string;
+}
+
+export interface OrderDetailDto extends OrderDto {
+  statusHistory: OrderStatusHistoryDto[];
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Balans
+// ─────────────────────────────────────────────────────────────────────
+
+export interface BalanceDto {
+  id: string;
+  ownerType: 'STORE' | 'COURIER';
+  ownerId: string;
+  ownerName: string;
+  amount: string;
+  currency: string;
+  /** Bundan past bo'lsa yangi buyurtma qabul qilinmaydi. */
+  minThreshold: string;
+  isSufficient: boolean;
+  updatedAt: string;
+}
+
+export interface BalanceTransactionDto {
+  id: string;
+  type: string;
+  direction: string;
+  amount: string;
+  balanceAfter: string;
+  relatedOrderId: string | null;
+  relatedOrderCode: string | null;
+  note: string | null;
+  createdAt: string;
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Statistika
+// ─────────────────────────────────────────────────────────────────────
+
+/**
+ * Do'kon va kuryer endpointlari TURLI kalit qaytaradi (`revenue` va
+ * `earnings`). Ilova ikkalasini bitta shaklga keltiradi, shunda ekran
+ * ikkala rol uchun bir xil bo'ladi.
+ */
+export interface AnalyticsPeriod {
+  count: number;
+  amount: string;
+}
+
+export interface AnalyticsDto {
+  today: AnalyticsPeriod;
+  month: AnalyticsPeriod;
+  year: AnalyticsPeriod;
+}
+
+/** Serverdan kelgan xom shakl — ikkala roldagi kalitlar birlashtirilgan. */
+export interface RawAnalyticsPeriod {
+  count?: number;
+  earnings?: string;
+  revenue?: string;
+}
+
+export interface RawAnalyticsDto {
+  today?: RawAnalyticsPeriod;
+  month?: RawAnalyticsPeriod;
+  year?: RawAnalyticsPeriod;
 }
 
 // ─────────────────────────────────────────────────────────────────────

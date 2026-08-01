@@ -1,5 +1,5 @@
 import { authedRequest, publicRequest } from './client';
-import type { DeviceAuthPollDto, DeviceAuthStartDto } from './types';
+import type { AuthMeDto, DeviceAuthPollDto, DeviceAuthStartDto } from './types';
 
 /**
  * Auth endpoint'lari.
@@ -39,6 +39,18 @@ export async function pollDeviceAuth(
     body: { nonce, pollSecret },
     signal,
   });
+}
+
+/**
+ * Serverdagi joriy rol va ruxsatlar.
+ *
+ * Server bularni HAR SO'ROVDA bazadan o'qiydi, ya'ni qurilmada
+ * saqlangan nusxa istalgan payt eskirishi mumkin: administrator rolni
+ * o'zgartiradi yoki taklif kodi uni almashtiradi. Bu endpoint —
+ * yagona ishonchli manba.
+ */
+export async function getMe(signal?: AbortSignal): Promise<AuthMeDto> {
+  return authedRequest<AuthMeDto>('/auth/me', { signal });
 }
 
 /**

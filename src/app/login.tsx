@@ -2,10 +2,34 @@ import { Redirect } from 'expo-router';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { clearSessionEndReason, type SessionEndReason } from '@/auth/session-store';
 import { useDeviceLogin, type DeviceLoginPhase } from '@/auth/use-device-login';
-import { useSession } from '@/auth/use-session';
+import { useSession, useSessionEndReason } from '@/auth/use-session';
 import { Notice, PrimaryButton, SecondaryButton, TextButton } from '@/components/ui';
 import { Colors, FontSize, Radius, Spacing } from '@/theme/tokens';
+
+/**
+ * Majburiy chiqish sabablari.
+ *
+ * Har biri boshqa-boshqa harakat talab qiladi, shuning uchun umumiy
+ * "sessiya tugadi" xabari yetarli emas: bloklangan odam qayta kirishga
+ * urinib vaqt yo'qotardi, rolsiz odam esa administratorni kutish
+ * kerakligini bilmasdi.
+ */
+const END_REASON_NOTICE: Record<SessionEndReason, { title: string; body: string }> = {
+  revoked: {
+    title: 'Sessiya tugadi',
+    body: 'Xavfsizlik uchun hisobingizdan chiqarildingiz. Telegram orqali qaytadan kiring.',
+  },
+  blocked: {
+    title: 'Hisob bloklangan',
+    body: 'Hisobingiz administrator tomonidan bloklangan. Sabab bo\'yicha u bilan bog\'laning.',
+  },
+  'no-role': {
+    title: 'Rol biriktirilmagan',
+    body: 'Hisobingizga hech qanday rol biriktirilmagan. Administrator biriktirgach qaytadan kiring.',
+  },
+};
 
 /**
  * Kirish ekrani.
@@ -19,12 +43,22 @@ import { Colors, FontSize, Radius, Spacing } from '@/theme/tokens';
  */
 export default function LoginScreen() {
   const { isSignedIn } = useSession();
+  const endReason = useSessionEndReason();
   const { phase, begin, openTelegram, reset } = useDeviceLogin();
 
   // Sessiya paydo bo'ldi (poll CONFIRMED qaytardi). Ildizga
   // yo'naltiramiz — u yerdagi darvoza onboarding kerakmi yoki
   // to'g'ridan-to'g'ri ilovagami, o'zi hal qiladi.
   if (isSignedIn) return <Redirect href="/" />;
+
+  const notice = endReason ? END_REASON_NOTICE[endReason] : null;
+
+  const beginLogin = () => {
+    // Xabar o'z vazifasini bajardi — foydalanuvchi harakatga o'tdi.
+    // Uni ekranda qoldirish endi faqat chalg'itadi.
+    clearSessionEndReason();
+    void begin();
+  };
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -37,12 +71,18 @@ export default function LoginScreen() {
           </Text>
         </View>
 
-        <PhaseView
-          phase={phase}
-          onBegin={begin}
-          onOpenTelegram={openTelegram}
-          onReset={reset}
-        />
+        <View style={styles.panel}>
+          {notice && phase.kind === 'idle' ? (
+            <Notice tone="wait" title={notice.title} body={notice.body} />
+          ) : null}
+
+          <PhaseView
+            phase={phase}
+            onBegin={beginLogin}
+            onOpenTelegram={openTelegram}
+            onReset={reset}
+          />
+        </View>
       </View>
     </SafeAreaView>
   );

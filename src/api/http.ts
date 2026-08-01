@@ -63,10 +63,19 @@ export interface HttpOptions {
   accessToken?: string | null;
   /** Tashqaridan bekor qilish uchun (masalan ekran yopilganda). */
   signal?: AbortSignal;
+  /**
+   * `data` ni ochmasdan BUTUN javobni qaytaradi.
+   *
+   * Sahifalangan ro'yxatlar uchun kerak: `meta` (nechanchi sahifa,
+   * jami nechta) `data` yonida turadi va ochib tashlansa yo'qolardi.
+   * Sukut bo'yicha `false` — chaqiruvlarning aksariyati `meta` ni
+   * ishlatmaydi va ular soddaroq qolishi kerak.
+   */
+  raw?: boolean;
 }
 
 export async function httpRequest<T>(path: string, options: HttpOptions = {}): Promise<T> {
-  const { method = 'GET', body, accessToken, signal } = options;
+  const { method = 'GET', body, accessToken, signal, raw = false } = options;
 
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -130,6 +139,8 @@ export async function httpRequest<T>(path: string, options: HttpOptions = {}): P
       envelope?.error?.message ?? 'Xatolik yuz berdi.',
     );
   }
+
+  if (raw) return parsed as T;
 
   // Backend javoblarni `{ data: ... }` ichiga o'raydi. O'ralmagan
   // javoblar ham bor (masalan `{ success: true }`), shuning uchun

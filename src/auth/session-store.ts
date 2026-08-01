@@ -29,10 +29,23 @@ export interface SessionProfile {
   permissions: string[];
 }
 
+/**
+ * Sessiya NEGA tugadi.
+ *
+ * Foydalanuvchi o'zi chiqmagan bo'lsa, birdan login ekranida paydo
+ * bo'lish tushunarsiz: u nima qilib qo'yganini bilmaydi va ilovani
+ * ayblaydi. Sabab saqlansa, login ekrani buni bir jumlada aytadi.
+ *
+ * Faqat xotirada yashaydi — ilova qayta ochilganda xabar endi eskirgan
+ * bo'ladi va uni ko'rsatish faqat chalg'itadi.
+ */
+export type SessionEndReason = 'revoked' | 'blocked' | 'no-role';
+
 let accessToken: string | null = null;
 let refreshToken: string | null = null;
 let profile: SessionProfile | null = null;
 let hydrated = false;
+let endReason: SessionEndReason | null = null;
 
 /**
  * Parallel refresh'ni birlashtiradi.
@@ -73,6 +86,18 @@ export function isSignedIn(): boolean {
 
 export function isHydrated(): boolean {
   return hydrated;
+}
+
+export function getSessionEndReason(): SessionEndReason | null {
+  return endReason;
+}
+
+/** Xabar o'qilgach chaqiriladi — u ikkinchi marta ko'rinmasin. */
+export function clearSessionEndReason(): void {
+  if (endReason === null) return;
+
+  endReason = null;
+  notify();
 }
 
 // ───────────────────────────────────────────────────────────────────
@@ -119,6 +144,8 @@ export async function setSession(dto: AuthSessionDto): Promise<void> {
   accessToken = dto.accessToken;
   refreshToken = dto.refreshToken;
   profile = { user: dto.user, role: dto.role, permissions: dto.permissions };
+  // Yangi sessiya — oldingi majburiy chiqish sababi endi ahamiyatsiz.
+  endReason = null;
 
   await Promise.all([
     setSecureItem(ACCESS_TOKEN_KEY, dto.accessToken),
@@ -152,10 +179,41 @@ export async function mergeProfile(patch: {
   notify();
 }
 
-export async function clearSession(): Promise<void> {
+/**
+ * Rol va ruxsatlarni serverdagi holat bilan almashtiradi.
+ *
+ * `mergeProfile` dan farqi — bu yerda BIRLASHTIRISH yo'q, to'liq
+ * o'rniga yozish. Rol o'zgarganda eski maydonlar (masalan `storeId`)
+ * qolib ketmasligi kerak: mijoz kuryerga aylansa, `courierId` paydo
+ * bo'ladi va `neighborhoodId` boshqa mahallaga ko'chadi.
+ *
+ * Ruxsatlar ham shu yerda yangilanadi — ular rolga bog'liq va rol
+ * bilan birga o'zgaradi.
+ */
+export async function setIdentity(
+  role: RoleAssignmentDto,
+  permissions: string[],
+): Promise<void> {
+  if (!profile) return;
+
+  profile = { ...profile, role, permissions };
+
+  await setSecureItem(PROFILE_KEY, JSON.stringify(profile));
+  notify();
+}
+
+/**
+ * Sessiyani o'chiradi.
+ *
+ * `reason` faqat MAJBURIY chiqishda beriladi (token bekor qilingan,
+ * hisob bloklangan). Foydalanuvchi o'zi chiqsa sabab yo'q — u nima
+ * qilganini biladi va unga tushuntirish kerak emas.
+ */
+export async function clearSession(reason: SessionEndReason | null = null): Promise<void> {
   accessToken = null;
   refreshToken = null;
   profile = null;
+  endReason = reason;
 
   await Promise.all([
     deleteSecureItem(ACCESS_TOKEN_KEY),
@@ -206,7 +264,7 @@ async function performRefresh(): Promise<string> {
     // qilingan yoki eskirgan, ya'ni sessiya haqiqatan o'lgan.
     if (error instanceof NetworkError) throw error;
 
-    await clearSession();
+    await clearSession('revoked');
     throw error;
   }
 }
