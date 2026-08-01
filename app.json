@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "qorgon-dastavka-app",
-    "slug": "qorgon-dastavka-app",
+    "name": "qorgon-dostavka-app",
+    "slug": "qorgon-dostavka-app",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "qorgondastavkaapp",
+    "scheme": "qorgondostavkaapp",
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon"
