@@ -47,7 +47,9 @@
             "./assets/sounds/order_alert.mp3"
           ]
         }
-      ]
+      ],
+      "expo-font",
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true,
