@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { RealtimeStatus } from '@/realtime/use-realtime';
@@ -140,6 +141,13 @@ export function LiveBanner({
   urgent: boolean;
   onDismiss: () => void;
 }) {
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      onDismiss();
+    }, 4000);
+    return () => clearTimeout(timer);
+  }, [onDismiss]);
+
   return (
     <Pressable
       accessibilityRole="button"

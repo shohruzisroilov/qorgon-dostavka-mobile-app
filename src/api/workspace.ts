@@ -23,14 +23,25 @@ import type {
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * Mijozga ko'rinadigan do'konlar.
+ * Mijozga ko'rinadigan do'konlar — bir sahifa.
  *
  * Server ro'yxatni MIJOZNING MAHALLASI bo'yicha filtrlaydi va mahalla
  * tanlanmagan bo'lsa 403 qaytaradi — shuning uchun bu chaqiruv
  * onboarding tugagach ma'noga ega bo'ladi.
+ *
+ * `raw: true` — `meta` kerak: ekran skroll pastiga yetganda keyingi
+ * sahifani shu yerdan biladi. Sahifasiz chaqiruvda server sukutiga
+ * (20 ta) tushib qolinardi va 21-do'kon umuman ko'rinmasdi.
  */
-export async function listStores(signal?: AbortSignal): Promise<StoreDto[]> {
-  return authedRequest<StoreDto[]>('/stores', { signal });
+export async function listStores(
+  page: number,
+  limit = 10,
+  signal?: AbortSignal,
+): Promise<Page<StoreDto>> {
+  return authedRequest<Page<StoreDto>>(`/stores?page=${page}&limit=${limit}`, {
+    signal,
+    raw: true,
+  });
 }
 
 export async function getMyStore(signal?: AbortSignal): Promise<MyStoreDto> {

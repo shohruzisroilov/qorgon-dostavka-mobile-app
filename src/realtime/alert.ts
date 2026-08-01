@@ -51,7 +51,7 @@ async function ensurePlayer(): Promise<AudioPlayer | null> {
     // Nisbiy yo'l ATAYLAB: `@/` taxallusi Metro'da ham ishlaydi, lekin
     // asset'lar uchun uni tekshirish qiyin — bundler xatosi faqat ish
     // vaqtida, ovoz kerak bo'lgan paytda ko'rinardi.
-    player = createAudioPlayer(require('../../assets/sounds/order-alert.mp3'));
+    player = createAudioPlayer(require('../../assets/sounds/order_alert.mp3'));
     return player;
   } catch {
     // Ovoz — qo'shimcha kanal, yagona emas: ekranda banner va
@@ -63,23 +63,41 @@ async function ensurePlayer(): Promise<AudioPlayer | null> {
 /**
  * Ogohlantirish beradi.
  *
+ * ══════════════════════════════════════════════════════════════════════
+ *  OVOZ FAQAT YANGI BUYURTMADA.
+ *
+ *  Ovoz — "hoziroq ish bor" degan chaqiriq: do'konchi tasdiqlashi,
+ *  kuryer taklifni olishi kerak va muddat ketmoqda. Bekor qilish,
+ *  rad etish, muddat tugashi kabi hodisalar esa XABAR: ular javob
+ *  talab qilmaydi.
+ *
+ *  Ilgari ikkalasi ham bir xil chalinardi va do'konchi har signalda
+ *  telefonga qarashga majbur bo'lardi — natijada ovozning ma'nosi
+ *  yo'qolib, haqiqiy buyurtma ham e'tibordan chetda qolardi.
+ *
+ *  Xabar hodisalarida yengil tebranish qoladi: u shovqin qilmaydi,
+ *  lekin ekranga qaramay turgan odamga banner chiqqanini bildiradi.
+ * ══════════════════════════════════════════════════════════════════════
+ *
  * `await` qilinmaydi: chaqiruvchi hodisani qayta ishlashda davom
  * etishi kerak, ovoz esa o'z vaqtida keladi.
  */
 export function playAlert(kind: AlertKind): void {
-  void (async () => {
-    const instance = await ensurePlayer();
-    if (!instance) return;
+  if (kind === 'new-order') {
+    void (async () => {
+      const instance = await ensurePlayer();
+      if (!instance) return;
 
-    try {
-      // Ketma-ket kelgan buyurtmalarda ovoz boshidan chalinishi kerak —
-      // aks holda ikkinchisi tugagan joyidan "davom etib" jim qolardi.
-      await instance.seekTo(0);
-      instance.play();
-    } catch {
-      // Ovoz chalinmadi — ekrandagi banner o'z ishini qiladi.
-    }
-  })();
+      try {
+        // Ketma-ket kelgan buyurtmalarda ovoz boshidan chalinishi kerak —
+        // aks holda ikkinchisi tugagan joyidan "davom etib" jim qolardi.
+        await instance.seekTo(0);
+        instance.play();
+      } catch {
+        // Ovoz chalinmadi — ekrandagi banner o'z ishini qiladi.
+      }
+    })();
+  }
 
   void vibrate(kind);
 }

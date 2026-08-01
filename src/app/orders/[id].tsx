@@ -52,6 +52,7 @@ export default function OrderDetailScreen() {
   */
   const isCustomer = profile.role.role === RoleName.CUSTOMER;
   const isCourier = profile.role.role === RoleName.COURIER;
+  const isStoreOwner = profile.role.role === RoleName.STORE_OWNER;
   const showActionsHint = order
     ? (isCustomer && canCustomerCancelOrder(order)) ||
       (isCourier && order.status === OrderStatus.IN_PROGRESS)
@@ -88,31 +89,43 @@ export default function OrderDetailScreen() {
 
           {/* ── Ishtirokchilar ─────────────────────────────────── */}
           <View style={styles.card}>
-            <Row label="Do'kon" value={order.storeName} />
-            {order.storePhone ? (
-              <CallRow label="Do'kon telefoni" phone={order.storePhone} />
-            ) : null}
-
-            {order.courierName ? <Row label="Kuryer" value={order.courierName} /> : null}
-            {order.courierPhone ? (
-              <CallRow label="Kuryer telefoni" phone={order.courierPhone} />
-            ) : null}
-
             {/*
               Mijoz kontakti SERVER tomonidan filtrlanadi: ko'rish
               huquqi bo'lmaganda `null` keladi. Ya'ni bu yerdagi
               shart yashirish emas, shunchaki bo'sh qatorni
               chizmaslik.
             */}
-            {order.customerName ? <Row label="Mijoz" value={order.customerName} /> : null}
-            {order.customerPhone ? (
-              <CallRow label="Mijoz telefoni" phone={order.customerPhone} />
-            ) : null}
+            <Participants
+              items={[
+                {
+                  role: "Do'kon",
+                  name: order.storeName,
+                  // O'ZINGNING raqamingni ko'rsatish ortiqcha: uni
+                  // bosgan odam o'ziga qo'ng'iroq qilardi. Mini App'da
+                  // ham shu qoida (`OrderDetails.tsx`).
+                  phone: isStoreOwner ? null : order.storePhone,
+                },
+                {
+                  role: 'Kuryer',
+                  name: order.courierName,
+                  phone: isCourier ? null : order.courierPhone,
+                },
+                {
+                  role: 'Mijoz',
+                  name: order.customerName,
+                  phone: isCustomer ? null : order.customerPhone,
+                },
+              ]}
+            />
 
-            {order.deliveryAddress ? (
-              <Row label="Manzil" value={order.deliveryAddress} />
+            {order.deliveryAddress || order.customerNote ? (
+              <View style={styles.cardSection}>
+                {order.deliveryAddress ? (
+                  <Row label="Manzil" value={order.deliveryAddress} />
+                ) : null}
+                {order.customerNote ? <Row label="Izoh" value={order.customerNote} /> : null}
+              </View>
             ) : null}
-            {order.customerNote ? <Row label="Izoh" value={order.customerNote} /> : null}
           </View>
 
           {/* ── Summa ──────────────────────────────────────────── */}
@@ -179,17 +192,73 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-function CallRow({ label, phone }: { label: string; phone: string }) {
+interface Participant {
+  role: string;
+  name: string | null;
+  phone: string | null;
+}
+
+/**
+ * Buyurtma ishtirokchilari.
+ *
+ * ══════════════════════════════════════════════════════════════════════
+ *  HAR BIR ODAM — BITTA BLOK.
+ *
+ *  Ilgari har bir ishtirokchi ikkita mustaqil qatorga bo'lingan edi:
+ *  «Do'kon — Test», keyin «Do'kon telefoni — raqam». Yorliq takrorlanar,
+ *  qatorlar orasida ajratuvchi yo'q edi va uchta ishtirokchi olti
+ *  qatorga aylanib, qaysi raqam kimniki ekani ko'z bilan izlanardi.
+ *
+ *  Endi rol va ism bir qatorda, raqam esa BEVOSITA ularning tagida
+ *  turadi. «...telefoni» so'zi olib tashlandi — raqam ko'rinib turgach,
+ *  uni nomlash ortiqcha.
+ * ══════════════════════════════════════════════════════════════════════
+ *
+ * Ishtirokchi ro'yxati BOSQICH TARTIBIDA: do'kon → kuryer → mijoz.
+ * Rolga qarab ba'zilari tushib qoladi (mijoz o'z raqamini ko'rmaydi,
+ * kuryer hali biriktirilmagan bo'lishi mumkin) — shuning uchun
+ * ajratuvchi chiziq faqat HAQIQATAN chizilganlar orasida bo'ladi.
+ */
+function Participants({ items }: { items: Participant[] }) {
+  const visible = items.filter((item) => item.name || item.phone);
+
+  return (
+    <>
+      {visible.map((item, index) => (
+        <View
+          key={item.role}
+          style={[styles.participant, index > 0 && styles.participantDivided]}>
+          <View style={styles.row}>
+            <Text style={styles.rowLabel}>{item.role}</Text>
+            {item.name ? (
+              <Text style={styles.rowValue} numberOfLines={1}>
+                {item.name}
+              </Text>
+            ) : null}
+          </View>
+
+          {item.phone ? <CallPill phone={item.phone} /> : null}
+        </View>
+      ))}
+    </>
+  );
+}
+
+/** Bosiladigan raqam — qo'lda ko'chirish emas, bosib qo'ng'iroq qilish. */
+function CallPill({ phone }: { phone: string }) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={`Qo'ng'iroq qilish: ${formatPhone(phone)}`}
+      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
       onPress={() => {
         tapFeedback();
         void Linking.openURL(`tel:${phone}`).catch(() => undefined);
       }}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-      <Text style={styles.rowLabel}>{label}</Text>
-      <Text style={[styles.rowValue, styles.phone]} selectable>{formatPhone(phone)}</Text>
+      style={({ pressed }) => [styles.phonePill, pressed && styles.pressed]}>
+      <Text style={styles.phonePillText} selectable>
+        📞 {formatPhone(phone)}
+      </Text>
     </Pressable>
   );
 }
@@ -236,8 +305,9 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: Spacing.md,
+    paddingVertical: 2,
   },
   rowLabel: {
     color: Colors.inkFaint,
@@ -250,8 +320,46 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     textAlign: 'right',
   },
-  phone: {
+  participant: {
+    gap: Spacing.xs,
+    paddingVertical: Spacing.xs,
+  },
+  /*
+    Ajratuvchi chiziq — faqat ikkinchi ishtirokchidan boshlab. Bloklar
+    orasidagi bo'shliq yolg'iz yetarli emas: rol yorlig'i va raqam
+    orasidagi masofa ham shunga yaqin bo'lib, qaysi raqam kimniki
+    ekani ko'z bilan ajratilmasdi.
+  */
+  participantDivided: {
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+    marginTop: Spacing.xs,
+    paddingTop: Spacing.md,
+  },
+  /* Manzil va izoh — ishtirokchilar emas, shuning uchun ajratilgan. */
+  cardSection: {
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+    marginTop: Spacing.xs,
+    paddingTop: Spacing.md,
+    gap: Spacing.sm,
+  },
+  phonePill: {
+    // Kenglik matnga qarab qisqaradi: butun qatorni egallagan tugma
+    // «asosiy amal» bo'lib ko'rinib, «Mahsulotni oldim» kabi haqiqiy
+    // tugmalar bilan bir darajaga chiqib qolardi.
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(30, 136, 229, 0.12)',
+    borderColor: 'rgba(30, 136, 229, 0.3)',
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+  },
+  phonePillText: {
     color: Colors.brand,
+    fontSize: 15,
+    fontWeight: '700',
   },
   divider: {
     height: 1,

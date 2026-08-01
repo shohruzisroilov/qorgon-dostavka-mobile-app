@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect, router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { RoleName } from '@/api/types';
@@ -38,35 +38,53 @@ export default function ProfileScreen() {
   const { user, role } = profile;
   const isCustomer = role.role === RoleName.CUSTOMER;
   const isStoreOwner = role.role === RoleName.STORE_OWNER;
-  const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ');
+  const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ') || 'Foydalanuvchi';
+  const initial = (user.firstName?.[0] || 'U').toUpperCase();
 
-  const handleSignOut = async () => {
-    setSigningOut(true);
-    try {
-      await signOut();
-    } finally {
-      // Muvaffaqiyatli chiqishda bu komponent allaqachon almashtirilgan
-      // bo'ladi; xato bo'lsa tugma yana bosiladigan holatga qaytadi.
-      setSigningOut(false);
-    }
+  const handleSignOut = () => {
+    tapFeedback();
+    Alert.alert(
+      'Hisobdan chiqish',
+      'Haqiqatan ham hisobingizdan chiqmoqchimisiz?',
+      [
+        { text: 'Yo‘q', style: 'cancel' },
+        {
+          text: 'Chiqish',
+          style: 'destructive',
+          onPress: async () => {
+            setSigningOut(true);
+            try {
+              await signOut();
+            } finally {
+              setSigningOut(false);
+            }
+          },
+        },
+      ],
+    );
   };
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       <ScreenHeader title="Profil" />
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {/* ── Profil kartasi ───────────────────────────────────── */}
         <View style={styles.card}>
-          <View style={styles.cardHeader}>
-            <View style={styles.flex}>
-              <Text style={styles.name}>{fullName || 'Ismsiz'}</Text>
-              {user.phoneNumber ? (
-                <Text style={styles.muted} selectable>
-                  {formatUzPhone(user.phoneNumber)}
-                </Text>
-              ) : null}
+          <View style={styles.avatarRow}>
+            <View style={styles.avatarCircle}>
+              <Text style={styles.avatarInitial}>{initial}</Text>
+            </View>
+
+            <View style={styles.avatarInfo}>
+              <Text style={styles.name} numberOfLines={1}>
+                {fullName}
+              </Text>
               {role.neighborhoodName ? (
-                <Text style={styles.muted}>{role.neighborhoodName.trim()}</Text>
+                <View style={styles.locationPill}>
+                  <Ionicons name="location-sharp" size={12} color={Colors.brand} />
+                  <Text style={styles.locationText}>{role.neighborhoodName.trim()}</Text>
+                </View>
               ) : null}
             </View>
 
@@ -80,46 +98,61 @@ export default function ProfileScreen() {
                   router.push('/profile/edit');
                 }}
                 style={({ pressed }) => [styles.editButton, pressed && styles.pressed]}>
-                <Ionicons name="pencil" size={18} color={Colors.brand} />
+                <Ionicons name="pencil" size={16} color={Colors.brand} />
               </Pressable>
             ) : null}
           </View>
 
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>{roleLabel(role.role)}</Text>
+          {/* Telefon va Rol badges */}
+          <View style={styles.detailsRow}>
+            {user.phoneNumber ? (
+              <Pressable
+                accessibilityRole="button"
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                onPress={() => {
+                  tapFeedback();
+                  void Linking.openURL(`tel:${user.phoneNumber}`).catch(() => undefined);
+                }}
+                style={({ pressed }) => [styles.phoneButton, pressed && styles.pressed]}>
+                <Text style={styles.phoneButtonText} selectable>
+                  📞 {formatUzPhone(user.phoneNumber)}
+                </Text>
+              </Pressable>
+            ) : null}
+
+            <View style={styles.roleBadge}>
+              <Text style={styles.roleBadgeText}>{roleLabel(role.role)}</Text>
+            </View>
           </View>
         </View>
 
-        {/*
-          Buyurtmalar tarixi bu yerda YO'Q: u pastdagi panelda o'z
-          tab'iga ega. Ikkala joyda bo'lsa foydalanuvchi ular boshqa-
-          boshqa ro'yxat deb o'ylardi.
-        */}
-        {(!isCustomer || isCustomer) ? (
-          <View style={styles.menu}>
-            {!isCustomer ? (
-              <>
-                <MenuRow
-                  label="Balans"
-                  hint="Joriy summa va komissiya tarixi"
-                  onPress={() => router.push('/balance')}
-                />
-                <MenuRow
-                  divider
-                  label={isStoreOwner ? 'Savdo statistikasi' : 'Daromadim'}
-                  hint="Kunlik, oylik va yillik natija"
-                  onPress={() => router.push('/earnings')}
-                />
-              </>
-            ) : (
+        {/* ── Menyular ────────────────────────────────────────── */}
+        <View style={styles.menu}>
+          {!isCustomer ? (
+            <>
               <MenuRow
-                label="Taklif kodi"
-                hint="Do'kon egasi yoki kuryer roli uchun"
-                onPress={() => router.push('/invite')}
+                icon="wallet-outline"
+                label="Balans"
+                hint="Joriy summa va komissiya tarixi"
+                onPress={() => router.push('/balance')}
               />
-            )}
-          </View>
-        ) : null}
+              <MenuRow
+                divider
+                icon="stats-chart-outline"
+                label={isStoreOwner ? 'Savdo statistikasi' : 'Daromadim'}
+                hint="Kunlik, oylik va yillik natija"
+                onPress={() => router.push('/earnings')}
+              />
+            </>
+          ) : (
+            <MenuRow
+              icon="key-outline"
+              label="Taklif kodi"
+              hint="Do'kon egasi yoki kuryer roli uchun"
+              onPress={() => router.push('/invite')}
+            />
+          )}
+        </View>
 
         {!isCustomer ? (
           <Text style={styles.lockedText}>
@@ -136,36 +169,45 @@ export default function ProfileScreen() {
           {signingOut ? (
             <ActivityIndicator color={Colors.stop} />
           ) : (
-            <Text style={styles.signOutText}>Chiqish</Text>
+            <>
+              <Ionicons name="log-out-outline" size={20} color={Colors.stop} />
+              <Text style={styles.signOutText}>Hisobdan chiqish</Text>
+            </>
           )}
         </Pressable>
       </ScrollView>
     </SafeAreaView>
   );
 }
-
 function MenuRow({
+  icon,
   label,
   hint,
   divider,
   onPress,
 }: {
+  icon: keyof typeof Ionicons.glyphMap;
   label: string;
   hint: string;
-  /** Yuqoridagi qatordan ajratuvchi chiziq — birinchi qatorda kerak emas. */
   divider?: boolean;
   onPress: () => void;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
-      onPress={onPress}
+      onPress={() => {
+        tapFeedback();
+        onPress();
+      }}
       style={({ pressed }) => [styles.row, divider && styles.rowDivider, pressed && styles.pressed]}>
+      <View style={styles.menuIconWrap}>
+        <Ionicons name={icon} size={20} color={Colors.brand} />
+      </View>
       <View style={styles.rowText}>
         <Text style={styles.rowLabel}>{label}</Text>
         <Text style={styles.rowHint}>{hint}</Text>
       </View>
-      <Text style={styles.rowChevron}>›</Text>
+      <Ionicons name="chevron-forward" size={18} color={Colors.inkFaint} />
     </Pressable>
   );
 }
@@ -187,18 +229,45 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: Radius.lg,
     padding: Spacing.lg,
-    gap: Spacing.xs,
-    alignItems: 'flex-start',
-  },
-  flex: {
-    flex: 1,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    width: '100%',
     gap: Spacing.md,
+  },
+  avatarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  avatarCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: 'rgba(30, 136, 229, 0.15)',
+    borderColor: 'rgba(30, 136, 229, 0.3)',
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarInitial: {
+    color: Colors.brand,
+    fontSize: 22,
+    fontWeight: '700',
+  },
+  avatarInfo: {
+    flex: 1,
+    gap: 3,
+  },
+  name: {
+    color: Colors.ink,
+    fontSize: FontSize.title,
+    fontWeight: '700',
+  },
+  locationPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  locationText: {
+    color: Colors.inkMuted,
+    fontSize: FontSize.caption,
   },
   editButton: {
     width: 38,
@@ -210,26 +279,39 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  name: {
-    color: Colors.ink,
-    fontSize: FontSize.title,
+  detailsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+    paddingTop: Spacing.xs,
+    borderTopColor: Colors.border,
+    borderTopWidth: 1,
+  },
+  phoneButton: {
+    backgroundColor: 'rgba(30, 136, 229, 0.12)',
+    borderColor: 'rgba(30, 136, 229, 0.3)',
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+  },
+  phoneButtonText: {
+    color: Colors.brand,
+    fontSize: 15,
     fontWeight: '700',
   },
-  muted: {
-    color: Colors.inkMuted,
-    fontSize: FontSize.label,
-  },
-  badge: {
-    marginTop: Spacing.sm,
+  roleBadge: {
     backgroundColor: Colors.surfaceRaised,
     borderColor: Colors.border,
     borderWidth: 1,
     borderRadius: Radius.pill,
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs,
+    paddingVertical: 4,
   },
-  badgeText: {
-    color: Colors.brand,
+  roleBadgeText: {
+    color: Colors.ink,
     fontSize: FontSize.caption,
     fontWeight: '600',
   },
@@ -239,6 +321,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: Radius.lg,
     overflow: 'hidden',
+  },
+  menuIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: Radius.md,
+    backgroundColor: 'rgba(30, 136, 229, 0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   row: {
     flexDirection: 'row',
@@ -258,36 +348,35 @@ const styles = StyleSheet.create({
   rowLabel: {
     color: Colors.ink,
     fontSize: FontSize.body,
+    fontWeight: '600',
   },
   rowHint: {
     color: Colors.inkFaint,
     fontSize: FontSize.caption,
   },
-  rowChevron: {
-    color: Colors.inkFaint,
-    fontSize: FontSize.title,
-  },
-  lockedNote: {
-    padding: Spacing.lg,
-  },
   lockedText: {
     color: Colors.inkMuted,
-    fontSize: FontSize.label,
-    lineHeight: 20,
+    fontSize: FontSize.caption,
+    lineHeight: 18,
+    textAlign: 'center',
+    paddingHorizontal: Spacing.md,
   },
   signOut: {
-    marginTop: Spacing.md,
+    marginTop: Spacing.sm,
     height: 48,
-    borderRadius: Radius.md,
+    borderRadius: Radius.lg,
+    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    borderColor: 'rgba(239, 68, 68, 0.3)',
     borderWidth: 1,
-    borderColor: Colors.stop,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: Spacing.sm,
   },
   signOutText: {
     color: Colors.stop,
     fontSize: FontSize.body,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   pressed: {
     opacity: 0.75,

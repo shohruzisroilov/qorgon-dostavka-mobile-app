@@ -17,10 +17,10 @@ import { Colors } from '@/theme/tokens';
 
 const STATUS_LABEL: Record<OrderStatus, string> = {
   [OrderStatus.NEW]: 'Yangi',
-  [OrderStatus.WAITING_FOR_STORE]: "Do'kon javobi kutilmoqda",
-  [OrderStatus.STORE_ACCEPTED]: "Do'kon qabul qildi",
+  [OrderStatus.WAITING_FOR_STORE]: 'Javob kutilmoqda',
+  [OrderStatus.STORE_ACCEPTED]: 'Qabul qilindi',
   [OrderStatus.COURIER_SEARCHING]: 'Kuryer qidirilmoqda',
-  [OrderStatus.COURIER_ASSIGNED]: 'Kuryer javobi kutilmoqda',
+  [OrderStatus.COURIER_ASSIGNED]: 'Kuryer kutilmoqda',
   [OrderStatus.IN_PROGRESS]: "Yo'lda",
   [OrderStatus.COMPLETED]: 'Yetkazildi',
   [OrderStatus.CANCELLED]: 'Bekor qilindi',
@@ -60,7 +60,7 @@ export function statusTone(status: OrderStatus): StatusTone {
 // ─────────────────────────────────────────────────────────────────────
 
 /** Buyurtma qo'ldan qo'lga o'tadi — chiziq shu yo'lni ko'rsatadi. */
-export const RELAY_LABELS = ['Mijoz', "Do'kon", 'Kuryer', "Yo'lda", 'Yetdi'] as const;
+export const RELAY_LABELS = ['Mijoz', "Do'kon", 'Kuryer', "Yo'lda", 'Yetkazildi'] as const;
 
 /**
  * Hozir KIMNING NAVBATI (1..5), yoki 5 — hammasi tugadi.

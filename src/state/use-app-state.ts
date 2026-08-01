@@ -37,6 +37,14 @@ import { explainOrderError } from '@/lib/order-error';
 const APP_KEY = ['app'] as const;
 
 /**
+ * Bir sahifadagi do'kon soni.
+ *
+ * Buyurtmalar bilan bir xil (10): ikkalasi ham bitta skrollda yashaydi
+ * va turli qadam bilan yuklanishi sakragan ko'rinardi.
+ */
+const STORES_PAGE_SIZE = 10;
+
+/**
  * Ma'lumot holati.
  *
  * Real-time BU YERDA EMAS — u ildizdagi `RealtimeProvider` da yashaydi
@@ -59,7 +67,12 @@ export interface AppState {
    */
   loadError: string | null;
 
+  /** Hozirgacha yuklangan do'konlar — skroll pastga tushgani sari o'sadi. */
   stores: StoreDto[];
+  hasMoreStores: boolean;
+  loadingMoreStores: boolean;
+  loadMoreStores: () => void;
+
   storeData: MyStoreDto | null;
   courierData: CourierDto | null;
   balance: BalanceDto | null;
@@ -115,12 +128,8 @@ export function useAppState(): AppState {
     queryFn: async () => {
       if (isCustomer) {
         // Mijozda balans yo'q — komissiya do'kon va kuryerdan olinadi.
-        return {
-          stores: await workspace.listStores(),
-          storeData: null,
-          courierData: null,
-          balance: null,
-        };
+        // Do'konlar bu yerda EMAS: ular sahifalab yuklanadi (`storesQuery`).
+        return { storeData: null, courierData: null, balance: null };
       }
 
       const [storeData, courierData, balance] = await Promise.all([
@@ -129,9 +138,28 @@ export function useAppState(): AppState {
         workspace.getMyBalance(),
       ]);
 
-      return { stores: [], storeData, courierData, balance };
+      return { storeData, courierData, balance };
     },
   });
+
+  // ── Do'konlar ─────────────────────────────────────────────────────
+  //
+  // Faqat mijozda: do'konchi va kuryer bu ro'yxatni ko'rmaydi.
+  // Sahifalab yuklanadi — mahallada do'kon soni o'sganda ham
+  // birinchi ekran bir xil tez ochilishi kerak.
+  const storesQuery = useInfiniteQuery({
+    queryKey: [...APP_KEY, 'stores'],
+    enabled: signedIn && isCustomer,
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => workspace.listStores(pageParam, STORES_PAGE_SIZE),
+    getNextPageParam: (lastPage: Page<StoreDto>) => {
+      const meta = lastPage.meta;
+      if (!meta) return undefined;
+      return meta.page < meta.totalPages ? meta.page + 1 : undefined;
+    },
+  });
+
+  const storeList = storesQuery.data?.pages.flatMap((page) => page.data) ?? [];
 
   // ── Buyurtmalar ───────────────────────────────────────────────────
   //
@@ -152,7 +180,7 @@ export function useAppState(): AppState {
 
   const orderList = ordersQuery.data?.pages.flatMap((page) => page.data) ?? [];
 
-  const queryError = dashboardQuery.error ?? ordersQuery.error ?? null;
+  const queryError = dashboardQuery.error ?? ordersQuery.error ?? storesQuery.error ?? null;
 
   return {
     role,
@@ -160,10 +188,15 @@ export function useAppState(): AppState {
     isStoreOwner,
     isCourier,
 
-    initialLoading: dashboardQuery.isLoading || ordersQuery.isLoading,
+    initialLoading:
+      dashboardQuery.isLoading || ordersQuery.isLoading || storesQuery.isLoading,
     loadError: queryError ? describeError(queryError, "Ma'lumotni yuklab bo'lmadi") : null,
 
-    stores: dashboardQuery.data?.stores ?? [],
+    stores: storeList,
+    hasMoreStores: Boolean(storesQuery.hasNextPage),
+    loadingMoreStores: storesQuery.isFetchingNextPage,
+    loadMoreStores: () => void storesQuery.fetchNextPage(),
+
     storeData: dashboardQuery.data?.storeData ?? null,
     courierData: dashboardQuery.data?.courierData ?? null,
     balance: dashboardQuery.data?.balance ?? null,
@@ -177,7 +210,12 @@ export function useAppState(): AppState {
     // Boshlang'ich yuklash bu yerga KIRMAYDI: u alohida ko'rsatiladi
     // (`initialLoading`), aks holda birinchi ochilishda ham tortib
     // yangilash aylanasi chiqib, ikkita indikator ko'rinardi.
-    isRefreshing: dashboardQuery.isFetching && !dashboardQuery.isLoading,
+    //
+    // `isFetchingNextPage` ham kirmaydi: keyingi sahifa yuklanayotganda
+    // yuqorida tortib yangilash aylanasi chiqishi noto'g'ri signal.
+    isRefreshing:
+      (dashboardQuery.isFetching && !dashboardQuery.isLoading) ||
+      (storesQuery.isFetching && !storesQuery.isLoading && !storesQuery.isFetchingNextPage),
   };
 }
 

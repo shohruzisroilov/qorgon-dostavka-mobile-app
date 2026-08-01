@@ -70,7 +70,7 @@ export function useLiveUpdates(params: {
               sub: `Kod: #${payload.orderCode}. Tasdiqlash muddati ketmoqda.`,
               urgent: true,
             });
-            sendSystemNotification('Yangi buyurtma keldi!', `Kod: #${payload.orderCode}. Tasdiqlash muddati ketmoqda.`, true);
+            sendSystemNotification('Yangi buyurtma keldi!', `Kod: #${payload.orderCode}. Tasdiqlash muddati ketmoqda.`, 'new-order');
             playAlert('new-order');
             onRefresh();
             break;
@@ -81,7 +81,7 @@ export function useLiveUpdates(params: {
               sub: `Kod: #${payload.orderCode}. Do'kon tez orada qo'ng'iroq qiladi.`,
               urgent: false,
             });
-            sendSystemNotification("Do'kon buyurtmani qabul qildi!", `Kod: #${payload.orderCode}. Do'kon tez orada qo'ng'iroq qiladi.`, false);
+            sendSystemNotification("Do'kon buyurtmani qabul qildi!", `Kod: #${payload.orderCode}. Do'kon tez orada qo'ng'iroq qiladi.`, 'info');
             playAlert('info');
             onRefresh();
             break;
@@ -92,7 +92,7 @@ export function useLiveUpdates(params: {
               sub: payload.reason ? `Sabab: ${payload.reason}` : `Kod: #${payload.orderCode}`,
               urgent: true,
             });
-            sendSystemNotification('Buyurtma bekor qilindi', payload.reason ? `Sabab: ${payload.reason}` : `Kod: #${payload.orderCode}`, true);
+            sendSystemNotification('Buyurtma bekor qilindi', payload.reason ? `Sabab: ${payload.reason}` : `Kod: #${payload.orderCode}`, 'info');
             playAlert('info');
             onRefresh();
             break;
@@ -103,7 +103,7 @@ export function useLiveUpdates(params: {
               sub: `Kod: #${payload.orderCode}. Do'kon: ${payload.storeName}`,
               urgent: true,
             });
-            sendSystemNotification('Sizga yangi buyurtma biriktirildi!', `Kod: #${payload.orderCode}. Do'kon: ${payload.storeName}`, true);
+            sendSystemNotification('Sizga yangi buyurtma biriktirildi!', `Kod: #${payload.orderCode}. Do'kon: ${payload.storeName}`, 'new-order');
             playAlert('new-order');
             onRefresh();
             break;
@@ -114,7 +114,7 @@ export function useLiveUpdates(params: {
               sub: `Kuryer: ${payload.courierName}. Kod: #${payload.orderCode}`,
               urgent: false,
             });
-            sendSystemNotification('Kuryer buyurtmani qabul qildi!', `Kuryer: ${payload.courierName}. Kod: #${payload.orderCode}`, false);
+            sendSystemNotification('Kuryer buyurtmani qabul qildi!', `Kuryer: ${payload.courierName}. Kod: #${payload.orderCode}`, 'info');
             playAlert('info');
             onRefresh();
             break;
@@ -125,7 +125,7 @@ export function useLiveUpdates(params: {
               sub: `Kod: #${payload.orderCode} yana bo'sh.`,
               urgent: true,
             });
-            sendSystemNotification('Kuryer buyurtmani rad etdi!', `Kod: #${payload.orderCode} yana bo'sh.`, true);
+            sendSystemNotification('Kuryer buyurtmani rad etdi!', `Kod: #${payload.orderCode} yana bo'sh.`, 'info');
             playAlert('info');
             onRefresh();
             break;
@@ -143,7 +143,7 @@ export function useLiveUpdates(params: {
               sub: `Kod: #${payload.orderCode} avtomatik bekor qilindi.`,
               urgent: true,
             });
-            sendSystemNotification('Buyurtma muddati tugadi!', `Kod: #${payload.orderCode} avtomatik bekor qilindi.`, true);
+            sendSystemNotification('Buyurtma muddati tugadi!', `Kod: #${payload.orderCode} avtomatik bekor qilindi.`, 'info');
             playAlert('info');
             setOrderTimers((prev) => {
               const next = { ...prev };
@@ -160,7 +160,7 @@ export function useLiveUpdates(params: {
                 sub: "Yangi buyurtmalar qabul qilinmaydi. Balansni to'ldiring.",
                 urgent: true,
               });
-              sendSystemNotification('Balans chegaradan pastga tushdi!', "Yangi buyurtmalar qabul qilinmaydi. Balansni to'ldiring.", true);
+              sendSystemNotification('Balans chegaradan pastga tushdi!', "Yangi buyurtmalar qabul qilinmaydi. Balansni to'ldiring.", 'info');
               playAlert('info');
             }
             onRefresh();

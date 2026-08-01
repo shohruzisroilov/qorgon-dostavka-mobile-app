@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 import { logout } from '@/api/auth';
+import { unregisterExpoPushToken } from '@/realtime/notifications';
 import {
   clearSession,
   getProfile,
@@ -66,6 +67,10 @@ export function useSessionEndReason(): SessionEndReason | null {
  */
 export async function signOut(allDevices = false): Promise<void> {
   try {
+    // Push token BIRINCHI uziladi — u hali amal qiladigan sessiya bilan
+    // yuboriladi. Aks holda chiqib ketgan hisob shu telefonga xabar
+    // yuborishda davom etardi.
+    await unregisterExpoPushToken();
     await logout(allDevices);
   } catch {
     // Ataylab yutamiz — pastdagi tozalash baribir bajariladi.

@@ -125,7 +125,7 @@ export function OrderCard({ order, remainingSeconds, onPress, children }: OrderC
           <StatusBadge status={order.status} />
         </View>
 
-        <Text style={styles.storeName} numberOfLines={1}>
+        <Text style={styles.storeName} numberOfLines={2}>
           {order.storeName}
         </Text>
 

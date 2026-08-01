@@ -1,6 +1,15 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  Linking,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
 import { ACTIVE_ORDER_STATUSES, type OrderDto, type StoreDto } from '@/api/types';
 import { OrderCard } from '@/components/order';
@@ -80,7 +89,7 @@ export function CustomerDashboard({
     <View style={styles.container}>
       {activeOrder ? (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Faol buyurtmangiz</Text>
+          <Text style={styles.sectionTitle}>Jarayondagi buyurtma</Text>
           <OrderCard
             order={activeOrder}
             remainingSeconds={timers[activeOrder.id]}
@@ -93,7 +102,7 @@ export function CustomerDashboard({
                 }
                 style={({ pressed }) => [styles.callStore, pressed && styles.pressed]}>
                 <Text style={styles.callStoreLabel}>Do&apos;konga qo&apos;ng&apos;iroq</Text>
-                <Text style={styles.callStorePhone}>{formatPhone(activeOrder.storePhone)}</Text>
+                <Text style={styles.callStorePhone} selectable>📞 {formatPhone(activeOrder.storePhone)}</Text>
               </Pressable>
             ) : null}
 
@@ -141,6 +150,15 @@ export function CustomerDashboard({
             />
           ))
         )}
+
+        {/*
+          Keyingi sahifa skroll pastga tushganda O'ZI yuklanadi
+          (`home.tsx` dagi `onScroll`). Bu indikator shuni bildiradi —
+          usiz ro'yxat tugagandek ko'rinib, foydalanuvchi ortga qaytardi.
+        */}
+        {app.loadingMoreStores ? (
+          <ActivityIndicator color={Colors.brand} style={styles.storesLoader} />
+        ) : null}
       </View>
 
       <CancelSheet
@@ -198,7 +216,7 @@ function StoreTile({
 
         <View style={styles.flex}>
           <View style={styles.storeTitleRow}>
-            <Text style={styles.storeName} numberOfLines={1}>
+            <Text style={styles.storeName} numberOfLines={2}>
               {store.name}
             </Text>
             <View style={[styles.storeStatus, closed ? styles.storeClosed : styles.storeOpen]}>
@@ -252,14 +270,46 @@ function CancelSheet({
 }) {
   const [reason, setReason] = useState('');
 
+  const presets = [
+    'Fikrimdan qaytdim',
+    'Boshqa narsa buyurtma qilmoqchiman',
+    'Manzilda xatolik ketgan',
+    'Uzoq vaqt kutib qoldim',
+  ];
+
   return (
     <Sheet
       visible={order !== null}
       title="Buyurtmani bekor qilish"
       subtitle={order ? `Kod: #${order.orderCode} · ${order.storeName}` : undefined}
       onClose={onClose}>
+      <Text style={styles.presetsLabel}>Tezkor sababni tanlang:</Text>
+      <View style={styles.presetsRow}>
+        {presets.map((p) => {
+          const selected = reason === p;
+          return (
+            <Pressable
+              key={p}
+              accessibilityRole="button"
+              onPress={() => {
+                tapFeedback();
+                setReason(p);
+              }}
+              style={({ pressed }) => [
+                styles.presetChip,
+                selected && styles.presetChipSelected,
+                pressed && styles.pressed,
+              ]}>
+              <Text style={[styles.presetChipText, selected && styles.presetChipTextSelected]}>
+                {p}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
       <Field
-        label="Sabab (ixtiyoriy)"
+        label="Yoki sababni yozing (ixtiyoriy)"
         placeholder="Masalan: kerak emas bo'lib qoldi"
         value={reason}
         multiline
@@ -340,30 +390,37 @@ const styles = StyleSheet.create({
     fontSize: FontSize.caption,
     lineHeight: 18,
   },
+  storesLoader: {
+    paddingVertical: Spacing.md,
+  },
   cancelBlocked: {
     color: Colors.inkMuted,
     fontSize: FontSize.caption,
     lineHeight: 18,
   },
   callStore: {
-    backgroundColor: Colors.surfaceRaised,
+    backgroundColor: 'rgba(30, 136, 229, 0.12)',
+    borderColor: 'rgba(30, 136, 229, 0.3)',
+    borderWidth: 1,
     borderRadius: Radius.md,
     padding: Spacing.md,
   },
   callStoreLabel: {
-    color: Colors.inkFaint,
+    color: Colors.inkMuted,
     fontSize: FontSize.caption,
+    fontWeight: '600',
   },
   callStorePhone: {
     color: Colors.brand,
-    fontSize: FontSize.label,
-    fontWeight: '600',
-    marginTop: 2,
+    fontSize: FontSize.body,
+    fontWeight: '700',
+    marginTop: 4,
   },
   storeName: {
     color: Colors.ink,
     fontSize: FontSize.body,
     fontWeight: '600',
+    flex: 1,
   },
   storeCategory: {
     color: Colors.inkMuted,
@@ -377,8 +434,9 @@ const styles = StyleSheet.create({
   },
   storeStatus: {
     borderRadius: Radius.pill,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 2,
+    flexShrink: 0,
   },
   storeOpen: {
     backgroundColor: 'rgba(16, 185, 129, 0.15)',
@@ -390,6 +448,41 @@ const styles = StyleSheet.create({
     fontSize: FontSize.caption,
     fontWeight: '600',
   },
+
+  presetsLabel: {
+    color: Colors.inkFaint,
+    fontSize: FontSize.caption,
+    fontWeight: '600',
+    marginBottom: Spacing.xs,
+  },
+  presetsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.xs,
+    marginBottom: Spacing.md,
+  },
+  presetChip: {
+    backgroundColor: Colors.surfaceRaised,
+    borderColor: Colors.border,
+    borderWidth: 1,
+    borderRadius: Radius.pill,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+  },
+  presetChipSelected: {
+    backgroundColor: 'rgba(30, 136, 229, 0.15)',
+    borderColor: Colors.brand,
+  },
+  presetChipText: {
+    color: Colors.inkMuted,
+    fontSize: FontSize.caption,
+    fontWeight: '500',
+  },
+  presetChipTextSelected: {
+    color: Colors.brand,
+    fontWeight: '600',
+  },
+
   pressed: {
     opacity: 0.75,
   },

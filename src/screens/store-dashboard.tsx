@@ -106,76 +106,81 @@ export function StoreDashboard({
         </Pressable>
       ) : null}
 
-      {/* ── Tasdiqlash kutayotganlar ──────────────────────────── */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Javob kutilmoqda ({waiting.length})</Text>
+      {/* ── Buyurtmalar ro'yxati ───────────────────────────────── */}
+      {waiting.length === 0 && inWork.length === 0 ? (
+        <View style={styles.section}>
+          <EmptyState
+            icon="📦"
+            title="Hozircha buyurtma yo'q"
+            description={
+              store?.isOpen
+                ? 'Yangi buyurtmalar kelishi bilan xabar beramiz.'
+                : "Buyurtma qabul qilish uchun do'konni ochiq holatga o'tkazing."
+            }
+          />
+        </View>
+      ) : (
+        <>
+          {/* ── Javob kutilmoqda ──────────────────────────────── */}
+          {waiting.length > 0 ? (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Javob kutilmoqda ({waiting.length})</Text>
+              {waiting.map((order) => (
+                <OrderCard
+                  key={order.id}
+                  order={order}
+                  remainingSeconds={timers[order.id]}
+                  onPress={() => router.push(`/orders/${order.id}`)}>
+                  <CustomerRow order={order} />
+                  <OrderBrief order={order} />
+                  <PrimaryButton
+                    label="Qabul qilish"
+                    loading={actions.loading}
+                    onPress={() => {
+                      tapFeedback();
+                      void actions.confirmOrder(order.id);
+                    }}
+                  />
+                  <DangerButton
+                    label="Rad etish"
+                    disabled={actions.loading}
+                    onPress={() => setRejectTarget(order)}
+                  />
+                </OrderCard>
+              ))}
+            </View>
+          ) : null}
 
-        {waiting.length === 0 ? (
-          <EmptyState icon="✅" title="Javob kutayotgan buyurtma yo'q" />
-        ) : (
-          waiting.map((order) => (
-            <OrderCard
-              key={order.id}
-              order={order}
-              remainingSeconds={timers[order.id]}
-              onPress={() => router.push(`/orders/${order.id}`)}>
-              <CustomerRow order={order} />
-              <OrderBrief order={order} />
-              <PrimaryButton
-                label="Qabul qilish"
-                loading={actions.loading}
-                onPress={() => {
-                  tapFeedback();
-                  void actions.confirmOrder(order.id);
-                }}
-              />
-              <DangerButton
-                label="Rad etish"
-                disabled={actions.loading}
-                onPress={() => setRejectTarget(order)}
-              />
-            </OrderCard>
-          ))
-        )}
-      </View>
-
-      {/* ── Ishdagi buyurtmalar ───────────────────────────────── */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Ishda ({inWork.length})</Text>
-
-        {inWork.length === 0 ? (
-          <EmptyState icon="📦" title="Ishda buyurtma yo'q" />
-        ) : (
-          inWork.map((order) => (
-            <OrderCard
-              key={order.id}
-              order={order}
-              onPress={() => router.push(`/orders/${order.id}`)}>
-              <CustomerRow order={order} />
-              <StoreOrderActions
-                order={order}
-                loading={actions.loading}
-                onMarkReady={() => setReadyTarget(order)}
-                onRecall={() => {
-                  tapFeedback();
-                  void actions.markOrderReady(order.id);
-                }}
-              />
-              {/*
-                Do'kon jarayondagi buyurtmani ham to'xtata oladi:
-                mahsulot tugab qolishi yoki mijoz telefonda voz
-                kechishi mumkin. Server buni `reject` deb qabul
-                qiladi — sabab MAJBURIY, chunki mijoz uni ko'radi.
-              */}
-              <DangerButton
-                label="Buyurtmani bekor qilish"
-                disabled={actions.loading}
-                onPress={() => setRejectTarget(order)}
-              />
-            </OrderCard>
-          ))
-        )}
-      </View>
+          {/* ── Jarayonda ──────────────────────────────────────── */}
+          {inWork.length > 0 ? (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Jarayonda ({inWork.length})</Text>
+              {inWork.map((order) => (
+                <OrderCard
+                  key={order.id}
+                  order={order}
+                  onPress={() => router.push(`/orders/${order.id}`)}>
+                  <CustomerRow order={order} />
+                  <StoreOrderActions
+                    order={order}
+                    loading={actions.loading}
+                    onMarkReady={() => setReadyTarget(order)}
+                    onRecall={() => {
+                      tapFeedback();
+                      void actions.markOrderReady(order.id);
+                    }}
+                  />
+                  <DangerButton
+                    label="Buyurtmani bekor qilish"
+                    disabled={actions.loading}
+                    onPress={() => setRejectTarget(order)}
+                  />
+                </OrderCard>
+              ))}
+            </View>
+          ) : null}
+        </>
+      )}
 
       <ReadySheet
         order={readyTarget}
@@ -265,18 +270,21 @@ function StoreOrderActions({
 
   if (order.courierName) {
     return (
-      <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
-        <Text style={styles.hint}>Kuryer: {order.courierName}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: Spacing.xs, marginTop: Spacing.xs }}>
+        <Text style={[styles.hint, { flex: 1 }]} numberOfLines={2}>
+          Kuryer: {order.courierName}
+        </Text>
         {order.courierPhone ? (
           <Pressable
             accessibilityRole="button"
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             onPress={() => {
               tapFeedback();
               void Linking.openURL(`tel:${order.courierPhone}`).catch(() => undefined);
             }}
-            style={({ pressed }) => [pressed && styles.pressed]}>
-            <Text style={[styles.hint, { color: Colors.brand, fontWeight: '600' }]} selectable>
-              {` · 📞 ${formatPhone(order.courierPhone)}`}
+            style={({ pressed }) => [styles.phoneButton, pressed && styles.pressed]}>
+            <Text style={styles.phoneButtonText} selectable>
+              📞 {formatPhone(order.courierPhone)}
             </Text>
           </Pressable>
         ) : null}
@@ -292,17 +300,20 @@ function CustomerRow({ order }: { order: OrderDto }) {
   if (!order.customerName && !order.customerPhone) return null;
 
   return (
-    <View style={styles.customerRow}>
-      <Text style={styles.customerName}>{order.customerName ?? 'Mijoz'}</Text>
+    <View style={[styles.customerRow, { flexWrap: 'wrap' }]}>
+      <Text style={[styles.customerName, { flex: 1 }]} numberOfLines={2}>
+        {order.customerName ?? 'Mijoz'}
+      </Text>
       {order.customerPhone ? (
         <Pressable
           accessibilityRole="button"
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           onPress={() => {
             tapFeedback();
             void Linking.openURL(`tel:${order.customerPhone}`).catch(() => undefined);
           }}
-          style={({ pressed }) => [pressed && styles.pressed]}>
-          <Text style={[styles.customerPhone, { color: Colors.brand, fontWeight: '600' }]} selectable>
+          style={({ pressed }) => [styles.phoneButton, pressed && styles.pressed]}>
+          <Text style={styles.phoneButtonText} selectable>
             📞 {formatPhone(order.customerPhone)}
           </Text>
         </Pressable>
@@ -453,14 +464,53 @@ function RejectSheet({
   const isNew = order?.status === OrderStatus.WAITING_FOR_STORE;
   const title = isNew ? 'Buyurtmani rad etish' : 'Buyurtmani bekor qilish';
 
+  const presets = isNew
+    ? [
+        'Mahsulot zaxirada tugagan',
+        "Do'kon hozir o'ta band",
+        'Yetkazib berish hududimizdan tashqarida',
+        "Buyurtma ma'lumotida xatolik bor",
+      ]
+    : [
+        "Mahsulotni tayyorlash imkonsiz bo'ldi",
+        "Mijoz bekor qilishni so'radi",
+        "Mijoz bilan bog'lanib bo'lmadi",
+        'Kuryer uzoq vaqt topilmadi',
+      ];
+
   return (
     <Sheet
       visible={order !== null}
       title={title}
       subtitle={order ? `Kod: #${order.orderCode}` : undefined}
       onClose={close}>
+      <Text style={styles.presetsLabel}>Tezkor sababni tanlang:</Text>
+      <View style={styles.presetsRow}>
+        {presets.map((p) => {
+          const selected = reason === p;
+          return (
+            <Pressable
+              key={p}
+              accessibilityRole="button"
+              onPress={() => {
+                tapFeedback();
+                setReason(p);
+              }}
+              style={({ pressed }) => [
+                styles.presetChip,
+                selected && styles.presetChipSelected,
+                pressed && styles.pressed,
+              ]}>
+              <Text style={[styles.presetChipText, selected && styles.presetChipTextSelected]}>
+                {p}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
       <Field
-        label="Sabab"
+        label="Yoki sababni yozing"
         placeholder="Masalan: mahsulot tugadi"
         value={reason}
         multiline
@@ -594,7 +644,55 @@ const styles = StyleSheet.create({
   },
   customerPhone: {
     color: Colors.brand,
-    fontSize: FontSize.label,
+    fontSize: FontSize.body,
+    fontWeight: '700',
+  },
+  phoneButton: {
+    backgroundColor: 'rgba(30, 136, 229, 0.12)',
+    borderColor: 'rgba(30, 136, 229, 0.3)',
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+  },
+  phoneButtonText: {
+    color: Colors.brand,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+
+  presetsLabel: {
+    color: Colors.inkFaint,
+    fontSize: FontSize.caption,
+    fontWeight: '600',
+    marginBottom: Spacing.xs,
+  },
+  presetsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.xs,
+    marginBottom: Spacing.md,
+  },
+  presetChip: {
+    backgroundColor: Colors.surfaceRaised,
+    borderColor: Colors.border,
+    borderWidth: 1,
+    borderRadius: Radius.pill,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+  },
+  presetChipSelected: {
+    backgroundColor: 'rgba(30, 136, 229, 0.15)',
+    borderColor: Colors.brand,
+  },
+  presetChipText: {
+    color: Colors.inkMuted,
+    fontSize: FontSize.caption,
+    fontWeight: '500',
+  },
+  presetChipTextSelected: {
+    color: Colors.brand,
+    fontWeight: '600',
   },
 
   pressed: {

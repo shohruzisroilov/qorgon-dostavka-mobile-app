@@ -113,7 +113,7 @@ export function CourierDashboard({
       {/* ── Faol yetkazish ────────────────────────────────────── */}
       {active.length > 0 ? (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Hozirgi yetkazish</Text>
+          <Text style={styles.sectionTitle}>Jarayonda ({active.length})</Text>
           {active.map((order) => (
             <OrderCard
               key={order.id}
@@ -253,6 +253,10 @@ function ActiveDeliveryActions({
  *
  * Kuryer yo'lda va telefonini bir qo'l bilan ushlab turadi — raqamni
  * qo'lda ko'chirish emas, bosib qo'ng'iroq qilish kerak.
+ *
+ * KETMA-KET, yonma-yon EMAS: ikkiga bo'lingan kenglikda raqam ikki
+ * qatorga sinib ("+998 94 / 008 04 73") o'qilmay qolardi. Butun
+ * kenglikda esa nom chapda, raqam o'ngda — bir qarashda ko'rinadi.
  */
 function ContactRow({ order }: { order: OrderDto }) {
   const call = (phone: string) => {
@@ -266,8 +270,10 @@ function ContactRow({ order }: { order: OrderDto }) {
           accessibilityRole="button"
           onPress={() => call(order.storePhone!)}
           style={({ pressed }) => [styles.contact, pressed && styles.pressed]}>
-          <Text style={styles.contactLabel}>Do&apos;kon</Text>
-          <Text style={styles.contactPhone} selectable>{formatPhone(order.storePhone)}</Text>
+          <Text style={styles.contactLabel} numberOfLines={1}>
+            Do&apos;kon
+          </Text>
+          <Text style={styles.contactPhone} selectable>📞 {formatPhone(order.storePhone)}</Text>
         </Pressable>
       ) : null}
 
@@ -276,8 +282,10 @@ function ContactRow({ order }: { order: OrderDto }) {
           accessibilityRole="button"
           onPress={() => call(order.customerPhone!)}
           style={({ pressed }) => [styles.contact, pressed && styles.pressed]}>
-          <Text style={styles.contactLabel}>{order.customerName ?? 'Mijoz'}</Text>
-          <Text style={styles.contactPhone} selectable>{formatPhone(order.customerPhone)}</Text>
+          <Text style={styles.contactLabel} numberOfLines={1}>
+            {order.customerName ?? 'Mijoz'}
+          </Text>
+          <Text style={styles.contactPhone} selectable>📞 {formatPhone(order.customerPhone)}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -313,14 +321,46 @@ function ReleaseSheet({
 
   const trimmed = reason.trim();
 
+  const presets = [
+    'Transportda texnik muammo yuz berdi',
+    "Do'kongacha borishga ulgurmayman",
+    'Shoshilinch shaxsiy sabab',
+    "Do'kon uzoq, boshqa kuryer olsin",
+  ];
+
   return (
     <Sheet
       visible={order !== null}
       title="Buyurtmadan voz kechish"
       subtitle={order ? `Kod: #${order.orderCode} · ${order.storeName}` : undefined}
       onClose={close}>
+      <Text style={styles.presetsLabel}>Tezkor sababni tanlang:</Text>
+      <View style={styles.presetsRow}>
+        {presets.map((p) => {
+          const selected = reason === p;
+          return (
+            <Pressable
+              key={p}
+              accessibilityRole="button"
+              onPress={() => {
+                tapFeedback();
+                setReason(p);
+              }}
+              style={({ pressed }) => [
+                styles.presetChip,
+                selected && styles.presetChipSelected,
+                pressed && styles.pressed,
+              ]}>
+              <Text style={[styles.presetChipText, selected && styles.presetChipTextSelected]}>
+                {p}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
       <Field
-        label="Sabab"
+        label="Yoki sababni yozing"
         placeholder="Masalan: mototsikl buzildi"
         value={reason}
         multiline
@@ -407,26 +447,69 @@ const styles = StyleSheet.create({
   },
 
   contacts: {
-    flexDirection: 'row',
     gap: Spacing.sm,
     paddingBottom: Spacing.xs,
   },
   contact: {
-    flex: 1,
-    backgroundColor: Colors.surfaceRaised,
+    // Nom chapda, raqam o'ngda — bitta qatorda.
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+    backgroundColor: 'rgba(30, 136, 229, 0.12)',
+    borderColor: 'rgba(30, 136, 229, 0.3)',
+    borderWidth: 1,
     borderRadius: Radius.md,
     padding: Spacing.md,
   },
   contactLabel: {
-    color: Colors.inkFaint,
+    // Uzun ism raqamni siqib chiqarmasligi uchun qisqaradi: raqam —
+    // shu qatordagi asosiy narsa.
+    flexShrink: 1,
+    color: Colors.inkMuted,
     fontSize: FontSize.caption,
+    fontWeight: '600',
   },
   contactPhone: {
     color: Colors.brand,
-    fontSize: FontSize.label,
-    fontWeight: '600',
-    marginTop: 2,
+    fontSize: 15,
+    fontWeight: '700',
   },
+
+  presetsLabel: {
+    color: Colors.inkFaint,
+    fontSize: FontSize.caption,
+    fontWeight: '600',
+    marginBottom: Spacing.xs,
+  },
+  presetsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.xs,
+    marginBottom: Spacing.md,
+  },
+  presetChip: {
+    backgroundColor: Colors.surfaceRaised,
+    borderColor: Colors.border,
+    borderWidth: 1,
+    borderRadius: Radius.pill,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+  },
+  presetChipSelected: {
+    backgroundColor: 'rgba(30, 136, 229, 0.15)',
+    borderColor: Colors.brand,
+  },
+  presetChipText: {
+    color: Colors.inkMuted,
+    fontSize: FontSize.caption,
+    fontWeight: '500',
+  },
+  presetChipTextSelected: {
+    color: Colors.brand,
+    fontWeight: '600',
+  },
+
   pressed: {
     opacity: 0.75,
   },

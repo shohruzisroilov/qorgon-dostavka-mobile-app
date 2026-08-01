@@ -1,6 +1,13 @@
 import { Redirect } from 'expo-router';
 import { useEffect } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type NativeScrollEvent,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { syncIdentity } from '@/auth/sync-identity';
@@ -33,6 +40,24 @@ import { Colors, FontSize, Spacing } from '@/theme/tokens';
  *  qayerni o'zgartirish kerakligi shubhasiz.
  * ══════════════════════════════════════════════════════════════════════
  */
+/**
+ * Skroll pastki chekkasiga yaqinlashdimi.
+ *
+ * Chegara aynan oxiri emas, bir ekran balandligi (`layoutMeasurement`)
+ * oldin: keyingi sahifa foydalanuvchi bo'sh joyga qarab turishidan
+ * OLDIN kelib ulgurishi kerak.
+ */
+function isNearBottom({
+  layoutMeasurement,
+  contentOffset,
+  contentSize,
+}: NativeScrollEvent): boolean {
+  return (
+    contentOffset.y + layoutMeasurement.height >=
+    contentSize.height - layoutMeasurement.height
+  );
+}
+
 export default function HomeScreen() {
   const { profile, isSignedIn } = useSession();
   const needsOnboarding = useNeedsOnboarding();
@@ -60,6 +85,20 @@ export default function HomeScreen() {
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       <ScrollView
         contentContainerStyle={styles.content}
+        /*
+          Do'konlar ro'yxati cheksiz skroll bilan yuklanadi. `FlatList`
+          emas, chunki bu ekranda do'konlardan tashqari sarlavha,
+          bannerlar va faol buyurtma ham bor — ularni `ListHeader`
+          ichiga tiqish panellarni bir-biriga bog'lab qo'yardi.
+
+          16ms — 60 kadr/soniya. Kamroq hodisa yuborilsa, tez skrollda
+          past chegara o'tkazib yuborilardi.
+        */
+        scrollEventThrottle={16}
+        onScroll={({ nativeEvent }) => {
+          if (!app.hasMoreStores || app.loadingMoreStores) return;
+          if (isNearBottom(nativeEvent)) app.loadMoreStores();
+        }}
         refreshControl={
           <RefreshControl
             refreshing={app.isRefreshing}

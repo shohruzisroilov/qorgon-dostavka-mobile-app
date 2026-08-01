@@ -253,6 +253,10 @@ function TransactionRow({ transaction }: { transaction: BalanceTransactionDto })
     ? () => router.push(`/orders/${transaction.relatedOrderId}`)
     : undefined;
 
+  // Admin izoh yozmaganida panel avval xom "Admin adjustment" ni yozib
+  // qo'ygan. Bu sarlavhaning inglizcha takroriy — ko'rsatilmaydi.
+  const note = transaction.note === 'Admin adjustment' ? null : transaction.note;
+
   return (
     <Pressable
       accessibilityRole={openOrder ? 'button' : undefined}
@@ -260,11 +264,11 @@ function TransactionRow({ transaction }: { transaction: BalanceTransactionDto })
       onPress={openOrder}
       style={({ pressed }) => [styles.txRow, pressed && openOrder && styles.pressed]}>
       <View style={styles.flex}>
-        <Text style={styles.txType}>{transactionLabel(transaction.type)}</Text>
+        <Text style={styles.txType}>{transactionLabel(transaction.type, incoming)}</Text>
         <Text style={styles.txTime}>
           {formatDateTime(transaction.createdAt)}
           {transaction.relatedOrderCode ? ` · #${transaction.relatedOrderCode}` : ''}
-          {transaction.note ? ` · ${transaction.note}` : ''}
+          {note ? ` · ${note}` : ''}
         </Text>
       </View>
 
@@ -286,8 +290,12 @@ function TransactionRow({ transaction }: { transaction: BalanceTransactionDto })
  * (`packages/database/prisma/schema.prisma`). Tanilmagan kod O'ZI
  * ko'rsatiladi: bo'sh qator yoki "Boshqa" foydalanuvchini ham,
  * xatoni qidirayotgan odamni ham chalg'itardi.
+ *
+ * Admin tuzatishi uchun yo'nalish ham kerak: "tuzatish" so'zi pul
+ * qo'shilganini ham, yechilganini ham anglatib, egasini o'ylantiradi.
+ * "Administrator to'ldirdi" / "Administrator yechdi" — bir o'qishda tushunarli.
  */
-function transactionLabel(type: string): string {
+function transactionLabel(type: string, incoming: boolean): string {
   switch (type) {
     case 'TOPUP':
     case 'CREDIT':
@@ -302,7 +310,7 @@ function transactionLabel(type: string): string {
       return 'Qaytarilgan mablag‘';
     case 'ADMIN_ADJUSTMENT':
     case 'ADJUSTMENT':
-      return 'Administrator tuzatishi';
+      return incoming ? "Administrator to'ldirdi" : 'Administrator yechdi';
     default:
       return type;
   }
