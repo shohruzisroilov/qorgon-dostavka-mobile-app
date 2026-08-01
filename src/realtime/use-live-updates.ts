@@ -7,9 +7,22 @@ import {
   type OrderStatusChangedPayload,
   type OrderTimerPayload,
 } from '@/api/realtime-types';
+import { formatMoney } from '@/lib/format';
 import { playAlert } from './alert';
 import { sendSystemNotification } from './notifications';
 import { useRealtime, type RealtimeStatus } from './use-realtime';
+
+/**
+ * Kuryerga ko'rsatiladigan summa — kiritilgan bo'lsa.
+ *
+ * Do'kon buyurtmani tayyorlaganda summani kiritadi, lekin kuryerni
+ * undan OLDIN ham biriktirishi mumkin (`STORE_ACCEPTED → COURIER_ASSIGNED`).
+ * O'shanda summa 0 bo'ladi va uni ko'rsatish kuryerni "tekin ish"
+ * degan xulosaga olib kelardi.
+ */
+function amountSuffix(totalAmount: string): string {
+  return Number(totalAmount) > 0 ? ` · ${formatMoney(totalAmount)} so'm` : '';
+}
 
 /**
  * Real-time hodisalarni ilova holatiga bog'laydi.
@@ -67,10 +80,10 @@ export function useLiveUpdates(params: {
           case RealtimeEvent.STORE_ORDER_RECEIVED:
             setNotification({
               message: 'Yangi buyurtma keldi!',
-              sub: `Kod: #${payload.orderCode}. Tasdiqlash muddati ketmoqda.`,
+              sub: `${payload.customerName ?? 'Mijoz'} · tasdiqlash muddati ketmoqda.`,
               urgent: true,
             });
-            sendSystemNotification('Yangi buyurtma keldi!', `Kod: #${payload.orderCode}. Tasdiqlash muddati ketmoqda.`, 'new-order');
+            sendSystemNotification('Yangi buyurtma keldi!', `${payload.customerName ?? 'Mijoz'} · tasdiqlash muddati ketmoqda.`, 'new-order');
             playAlert('new-order');
             onRefresh();
             break;
@@ -78,10 +91,10 @@ export function useLiveUpdates(params: {
           case RealtimeEvent.STORE_ORDER_ACCEPTED:
             setNotification({
               message: "Do'kon buyurtmani qabul qildi!",
-              sub: `Kod: #${payload.orderCode}. Do'kon tez orada qo'ng'iroq qiladi.`,
+              sub: `«${payload.storeName}» tez orada qo'ng'iroq qiladi.`,
               urgent: false,
             });
-            sendSystemNotification("Do'kon buyurtmani qabul qildi!", `Kod: #${payload.orderCode}. Do'kon tez orada qo'ng'iroq qiladi.`, 'info');
+            sendSystemNotification("Do'kon buyurtmani qabul qildi!", `«${payload.storeName}» tez orada qo'ng'iroq qiladi.`, 'info');
             playAlert('info');
             onRefresh();
             break;
@@ -89,10 +102,10 @@ export function useLiveUpdates(params: {
           case RealtimeEvent.STORE_ORDER_REJECTED:
             setNotification({
               message: 'Buyurtma bekor qilindi',
-              sub: payload.reason ? `Sabab: ${payload.reason}` : `Kod: #${payload.orderCode}`,
+              sub: payload.reason ? `Sabab: ${payload.reason}` : `«${payload.storeName}» buyurtmani qabul qilmadi.`,
               urgent: true,
             });
-            sendSystemNotification('Buyurtma bekor qilindi', payload.reason ? `Sabab: ${payload.reason}` : `Kod: #${payload.orderCode}`, 'info');
+            sendSystemNotification('Buyurtma bekor qilindi', payload.reason ? `Sabab: ${payload.reason}` : `«${payload.storeName}» buyurtmani qabul qilmadi.`, 'info');
             playAlert('info');
             onRefresh();
             break;
@@ -100,10 +113,10 @@ export function useLiveUpdates(params: {
           case RealtimeEvent.COURIER_ORDER_ASSIGNED:
             setNotification({
               message: 'Sizga yangi buyurtma biriktirildi!',
-              sub: `Kod: #${payload.orderCode}. Do'kon: ${payload.storeName}`,
+              sub: `Do'kon: ${payload.storeName}${amountSuffix(payload.totalAmount)}`,
               urgent: true,
             });
-            sendSystemNotification('Sizga yangi buyurtma biriktirildi!', `Kod: #${payload.orderCode}. Do'kon: ${payload.storeName}`, 'new-order');
+            sendSystemNotification('Sizga yangi buyurtma biriktirildi!', `Do'kon: ${payload.storeName}${amountSuffix(payload.totalAmount)}`, 'new-order');
             playAlert('new-order');
             onRefresh();
             break;
@@ -111,10 +124,10 @@ export function useLiveUpdates(params: {
           case RealtimeEvent.COURIER_ORDER_ACCEPTED:
             setNotification({
               message: 'Kuryer buyurtmani qabul qildi!',
-              sub: `Kuryer: ${payload.courierName}. Kod: #${payload.orderCode}`,
+              sub: `Kuryer: ${payload.courierName}`,
               urgent: false,
             });
-            sendSystemNotification('Kuryer buyurtmani qabul qildi!', `Kuryer: ${payload.courierName}. Kod: #${payload.orderCode}`, 'info');
+            sendSystemNotification('Kuryer buyurtmani qabul qildi!', `Kuryer: ${payload.courierName}`, 'info');
             playAlert('info');
             onRefresh();
             break;
@@ -122,10 +135,10 @@ export function useLiveUpdates(params: {
           case RealtimeEvent.COURIER_ORDER_REJECTED:
             setNotification({
               message: 'Kuryer buyurtmani rad etdi!',
-              sub: `Kod: #${payload.orderCode} yana bo'sh.`,
+              sub: 'Buyurtma yana bo\'sh — yangi kuryer izlanmoqda.',
               urgent: true,
             });
-            sendSystemNotification('Kuryer buyurtmani rad etdi!', `Kod: #${payload.orderCode} yana bo'sh.`, 'info');
+            sendSystemNotification('Kuryer buyurtmani rad etdi!', 'Buyurtma yana bo\'sh — yangi kuryer izlanmoqda.', 'info');
             playAlert('info');
             onRefresh();
             break;
@@ -140,10 +153,10 @@ export function useLiveUpdates(params: {
           case RealtimeEvent.ORDER_TIMER_EXPIRED:
             setNotification({
               message: 'Buyurtma muddati tugadi!',
-              sub: `Kod: #${payload.orderCode} avtomatik bekor qilindi.`,
+              sub: 'Javob berilmagani uchun avtomatik bekor qilindi.',
               urgent: true,
             });
-            sendSystemNotification('Buyurtma muddati tugadi!', `Kod: #${payload.orderCode} avtomatik bekor qilindi.`, 'info');
+            sendSystemNotification('Buyurtma muddati tugadi!', 'Javob berilmagani uchun avtomatik bekor qilindi.', 'info');
             playAlert('info');
             setOrderTimers((prev) => {
               const next = { ...prev };
