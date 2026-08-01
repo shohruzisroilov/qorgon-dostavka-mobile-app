@@ -1,18 +1,42 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import { hydrate } from '@/auth/session-store';
+import { useSession } from '@/auth/use-session';
+import { Colors } from '@/theme/tokens';
 
-SplashScreen.preventAutoHideAsync();
+// Saqlangan sessiya o'qilguncha splash turadi. Aks holda ilova bir
+// zumga login ekranini ko'rsatib, keyin asosiy ekranga sakrardi — bu
+// "chiqib ketdimmi?" degan taassurot qoldiradi.
+void SplashScreen.preventAutoHideAsync();
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+export default function RootLayout() {
+  const { isLoading } = useSession();
+
+  useEffect(() => {
+    void hydrate();
+  }, []);
+
+  useEffect(() => {
+    if (!isLoading) void SplashScreen.hideAsync();
+  }, [isLoading]);
+
+  // Splash hali ko'rinib turibdi — o'z yuklash indikatorimizni
+  // chizmaymiz, aks holda ikkita "yuklanmoqda" ketma-ket ko'rinardi.
+  if (isLoading) return null;
+
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
+    <>
+      <StatusBar style="light" />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: Colors.surfaceSunken },
+          animation: 'fade',
+        }}
+      />
+    </>
   );
 }

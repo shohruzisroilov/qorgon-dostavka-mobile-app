@@ -1,56 +1,99 @@
-# Welcome to your Expo app 👋
+# Qo'rg'on Dostavka — mobil ilova
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Telegram Mini App'ning native ko'rinishi. Expo (SDK 57) + React Native + expo-router.
 
-## Get started
+## Mavjud loyihadan mustaqil
 
-1. Install dependencies
+Ilova `qorgon-dostavka` monorepo'siga **bog'lanmagan**: alohida `package.json`,
+alohida `node_modules`, workspace havolasi yo'q.
 
-   ```bash
-   npm install
-   ```
+Buning narxi — API kontrakti [`src/api/types.ts`](src/api/types.ts) da qo'lda
+takrorlanadi. Backend `AuthSessionDto` yoki `DeviceAuthStatus` ni o'zgartirsa,
+u yerda ham yangilash kerak. Fayl boshida shu haqda ogohlantirish bor.
 
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Ishga tushirish
 
 ```bash
-npm run reset-project
+npm install
+npm start
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Keyin telefonda **Expo Go** ilovasi bilan QR kodni skanerlang, yoki
+`a` bosib Android emulyatorda oching.
 
-### Other setup steps
+Ilova **production API** ga ulanadi: `https://api.qorgondastavka.uz/api/v1`.
+Manzil [`src/api/config.ts`](src/api/config.ts) da — `.env` fayli yo'q va
+kerak emas.
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+Ya'ni kirganingizda **haqiqiy hisobingiz** bilan kirasiz va haqiqiy
+ma'lumotlarni ko'rasiz.
 
-## Learn more
+> iOS: macOS kerak. Linux/Windows'da faqat Expo Go orqali sinash mumkin,
+> haqiqiy build esa EAS Build orqali.
 
-To learn more about developing your project with Expo, look at the following resources:
+## Buyruqlar
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+| Buyruq | Vazifasi |
+|---|---|
+| `npm start` | Dev server |
+| `npm run android` | Android emulyator/qurilma |
+| `npm run typecheck` | TypeScript tekshiruvi |
+| `npm run lint` | ESLint |
 
-## Join the community
+## Auth qanday ishlaydi
 
-Join our community of developers creating universal apps.
+Native ilovada Telegram `initData` **yo'q** — u faqat Telegram WebView
+ichida mavjud. Shuning uchun kimlik Telegram botining o'zidan olinadi:
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```
+1. Ilova  → POST /auth/device/start
+            ← nonce (oshkora) + pollSecret (qurilmada qoladi) + deep-link
+
+2. Ilova  → Telegram ochiladi: t.me/<bot>?start=auth_<nonce>
+
+3. User   → "Start" bosadi
+   Bot    → tasdiqlash savolini yuboradi:  ✅ Ha, bu men  /  ❌ Bu men emas
+
+4. User   → "Ha, bu men"
+   Ilova  → POST /auth/device/poll  →  CONFIRMED + sessiya
+```
+
+**Nega tasdiqlash bosqichi bor.** `/start` ning o'zi sessiya bermaydi.
+Aks holda hujumchi o'z qurilmasida so'rov ochib, deep-link'ni qurbonga
+begona bahona bilan yuborardi ("bonusni olish uchun bosing") — qurbon
+Start bosishi bilan hujumchining qurilmasi uning hisobiga kirib olardi.
+
+**Nega ikkita sir.** `nonce` deep-link ichida ketadi va oshkora joylardan
+o'tadi (chat tarixi, clipboard). `pollSecret` esa qurilmadan chiqmaydi —
+havolani ko'rgan odam sessiyani ololmaydi.
+
+## Tuzilma
+
+```
+src/
+├── api/
+│   ├── types.ts        Backend kontrakti (qo'lda sinxronlanadi)
+│   ├── config.ts       API manzili, timeout
+│   ├── http.ts         Xom fetch, ApiError, envelope
+│   ├── client.ts       Autentifikatsiyalangan so'rovlar + 401 refresh
+│   └── auth.ts         Auth endpoint'lari
+├── auth/
+│   ├── secure-storage.ts   SecureStore (web'da localStorage)
+│   ├── session-store.ts    Tokenlarga egalik, refresh, saqlash
+│   ├── use-session.ts      React bog'lanishi + signOut
+│   └── use-device-login.ts Login oqimi (start → deep-link → poll)
+├── theme/tokens.ts     Mini App palitrasidan ko'chirilgan
+└── app/
+    ├── _layout.tsx     Splash + Stack
+    ├── index.tsx       Auth darvozasi
+    ├── login.tsx       Kirish ekrani
+    └── home.tsx        VAQTINCHALIK — sessiyani ko'rsatadi
+```
+
+Qatlamlar bir tomonlama: `http` → `session-store` → `client`. Aylanma
+bog'liqlik yo'q.
+
+## Keyingi bosqich
+
+`home.tsx` — vaqtinchalik ekran. Uning o'rniga rol dashboardlari keladi:
+mijoz, do'kon egasi va kuryer uchun alohida.

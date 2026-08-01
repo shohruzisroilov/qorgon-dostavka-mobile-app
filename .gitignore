@@ -31,6 +31,12 @@ yarn-error.*
 *.pem
 
 # local env files
+#
+# `.env` ham qo'shilgan: scaffold uni e'tiborsiz qoldirmasdi va fayl
+# git'ga tushib ketardi. Hozir unda maxfiy narsa yo'q (faqat manzil),
+# lekin bir marta commit qilingan fayl keyinchalik jimgina sir yig'a
+# boshlaydi. `.env.example` esa git'da QOLADI — u shablon.
+.env
 .env*.local
 
 # typescript
