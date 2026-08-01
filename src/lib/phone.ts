@@ -52,7 +52,7 @@ export function formatUzPhone(value: string): string {
 
 /** Ko'rsatish shaklidan serverga yuboriladigan shaklga. */
 export function normalizeUzPhone(value: string): string {
-  const digits = value.replace(/[\s()\-]/g, '');
+  const digits = value.replace(/[\s()-]/g, '');
   return digits.startsWith('+') ? digits : `+${digits}`;
 }
 
