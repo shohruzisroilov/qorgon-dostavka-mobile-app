@@ -124,12 +124,50 @@ async function readDeviceToken(): Promise<string | null> {
 }
 
 /**
+ * Oxirgi urinish nima bilan tugagani — tashxis uchun.
+ *
+ * Ilgari bu xato butunlay jim yutilardi va natijasi shunday
+ * ko'rinardi: "ilova yopiq bo'lsa ovoz kelmayapti". Sabab esa
+ * butunlay boshqa qatlamda — token umuman olinmagan bo'lardi.
+ */
+export type PushTokenState =
+  | { status: 'idle' }
+  | { status: 'ok'; token: string }
+  | { status: 'failed'; reason: string };
+
+let pushTokenState: PushTokenState = { status: 'idle' };
+
+/** Push tokeni ro'yxatdan o'tdimi — profil ekranida ko'rsatish uchun. */
+export function getPushTokenState(): PushTokenState {
+  return pushTokenState;
+}
+
+/**
  * Expo Push tokenni qurilmadan oladi va serverga (`PATCH /users/me/push-token`) yuboradi.
+ *
+ * ══════════════════════════════════════════════════════════════════════
+ *  XATO ENDI JIM YUTILMAYDI.
+ *
+ *  Android'da bu chaqiruv FCM sozlanmagan bo'lsa (`google-services.json`
+ *  yo'q) xato beradi. Ilgari `catch {}` uni yeb qo'yardi: server hech
+ *  qachon token olmasdi, ilova yopiq paytda push kelmasdi va sabab
+ *  hech qayerda ko'rinmasdi.
+ *
+ *  Xato baribir YUQORIGA OTILMAYDI — bildirishnoma ishlamagani ilovaga
+ *  kirishni to'xtatmasligi kerak. Faqat holat saqlanadi va log'ga
+ *  yoziladi.
+ * ══════════════════════════════════════════════════════════════════════
  */
 export async function registerExpoPushToken(): Promise<void> {
   try {
     const token = await readDeviceToken();
-    if (!token || token === registeredToken) return;
+
+    if (!token) {
+      pushTokenState = { status: 'failed', reason: 'Qurilma token qaytarmadi' };
+      return;
+    }
+
+    if (token === registeredToken) return;
 
     await authedRequest<{ success: boolean }>('/users/me/push-token', {
       method: 'PATCH',
@@ -137,8 +175,14 @@ export async function registerExpoPushToken(): Promise<void> {
     });
 
     registeredToken = token;
-  } catch {
-    // Token registration ignored in simulator / offline mode
+    pushTokenState = { status: 'ok', token };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    pushTokenState = { status: 'failed', reason };
+
+    // Simulyatorda va tarmoqsiz holatda bu odatiy — shuning uchun
+    // `warn`, `error` emas.
+    console.warn('[push] Token ro\'yxatdan o\'tmadi:', reason);
   }
 }
 
@@ -163,6 +207,7 @@ export async function unregisterExpoPushToken(): Promise<void> {
     // odam tokenni o'ziga biriktirib, eski egasidan uzib oladi.
   } finally {
     registeredToken = null;
+    pushTokenState = { status: 'idle' };
   }
 }
 

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "513534450344",
+    "project_id": "qorgondastavka",
+    "storage_bucket": "qorgondastavka.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:513534450344:android:8ed172055ae088cab1009d",
+        "android_client_info": {
+          "package_name": "uz.qorgondastavka.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA_2yCdqRkGe8HbdjzsVhclRDOkxrNvNxE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -13,6 +13,7 @@
     },
     "android": {
       "package": "uz.qorgondastavka.app",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#0A78F2",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

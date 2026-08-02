@@ -47,3 +47,10 @@ example
 # generated native folders
 /ios
 /android
+
+# Firebase service account kaliti — MAXFIY.
+# `google-services.json` esa ochiq konfiguratsiya va commit qilinadi:
+# unda maxfiylik yo'q, u ilovani FCM'da tanitadi xolos.
+google-service-account*.json
+firebase-adminsdk*.json
+*-firebase-adminsdk-*.json
