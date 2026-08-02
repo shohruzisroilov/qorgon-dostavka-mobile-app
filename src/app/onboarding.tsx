@@ -11,7 +11,12 @@ import { useNeedsOnboarding } from '@/auth/use-onboarding';
 import { useSession } from '@/auth/use-session';
 import { NeighborhoodField } from '@/components/neighborhood-field';
 import { Field, PrimaryButton } from '@/components/ui';
-import { formatUzPhone, isValidUzPhone, normalizeUzPhone } from '@/lib/phone';
+import {
+  formatUzPhone,
+  isValidUzPhone,
+  normalizeUzPhone,
+  optionalUzPhoneError,
+} from '@/lib/phone';
 import { Colors, FontSize, Spacing } from '@/theme/tokens';
 
 /**
@@ -37,6 +42,8 @@ export default function OnboardingScreen() {
 
   const nameValid = firstName.trim().length > 0;
   const phoneValid = isValidUzPhone(phone);
+  // Maydon `+998` bilan ochiladi — bo'sh holatda xato ko'rsatilmaydi.
+  const phoneError = optionalUzPhoneError(phone);
   const canSubmit = nameValid && phoneValid && neighborhoodId !== null && !submitting;
 
   // Sessiya yo'qolsa (masalan token bekor qilinsa) — login ekraniga.
@@ -126,6 +133,7 @@ export default function OnboardingScreen() {
               keyboardType="phone-pad"
               editable={!submitting}
               hint="+998 bilan boshlanadi"
+              error={phoneError ?? undefined}
               onChangeText={(value) => {
                 setPhone(formatUzPhone(value));
                 setFormError(null);

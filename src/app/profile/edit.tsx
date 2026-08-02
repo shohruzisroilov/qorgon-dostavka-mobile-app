@@ -12,7 +12,12 @@ import { useSession } from '@/auth/use-session';
 import { NeighborhoodField } from '@/components/neighborhood-field';
 import { Field, PrimaryButton, ScreenHeader } from '@/components/ui';
 import { goBack } from '@/lib/navigation';
-import { formatUzPhone, isValidUzPhone, normalizeUzPhone } from '@/lib/phone';
+import {
+  formatUzPhone,
+  isValidUzPhone,
+  normalizeUzPhone,
+  optionalUzPhoneError,
+} from '@/lib/phone';
 import { Colors, FontSize, Radius, Spacing } from '@/theme/tokens';
 
 /**
@@ -50,6 +55,9 @@ export default function EditProfileScreen() {
   if (!isSignedIn || !profile) return <Redirect href="/login" />;
 
   const isCustomer = profile.role.role === RoleName.CUSTOMER;
+
+  // Bo'sh maydon uchun xato ko'rsatilmaydi — izohi `lib/phone.ts` da.
+  const phoneError = optionalUzPhoneError(phone);
 
   const canSubmit =
     firstName.trim().length > 0 &&
@@ -142,6 +150,7 @@ export default function EditProfileScreen() {
               keyboardType="phone-pad"
               editable={!submitting}
               hint="+998 bilan boshlanadi"
+              error={phoneError ?? undefined}
               onChangeText={(value) => {
                 setPhone(formatUzPhone(value));
                 setFormError(null);
