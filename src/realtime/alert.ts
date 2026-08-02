@@ -103,6 +103,52 @@ export function playAlert(kind: AlertKind): void {
 }
 
 /**
+ * Javob berilmaguncha UZLUKSIZ jiringlaydi.
+ *
+ * ══════════════════════════════════════════════════════════════════════
+ *  Nega taymer emas, `loop`
+ *
+ *  Ilgari ovoz har 4,5 soniyada qayta ishga tushirilardi. Ovoz fayli
+ *  bir soniyalik bo'lganda bu yetarli edi, lekin oralarda jimlik
+ *  qolardi va telefon "jiringlayotgan" emas, "bildirishnoma
+ *  berayotgan" kabi eshitilardi.
+ *
+ *  `loop` esa faylni uzluksiz qaytaradi — telefon qo'ng'iroq kabi
+ *  jiringlaydi va buyurtma qabul qilingan zahoti to'xtaydi.
+ * ══════════════════════════════════════════════════════════════════════
+ */
+export function startRinging(): void {
+  void (async () => {
+    const instance = await ensurePlayer();
+    if (!instance) return;
+
+    try {
+      instance.loop = true;
+      await instance.seekTo(0);
+      instance.play();
+    } catch {
+      // Ovoz chalinmadi — banner va tebranish o'z ishini qiladi.
+    }
+  })();
+}
+
+/** Jiringlashni to'xtatadi — buyurtma qabul qilindi yoki ilova fonga o'tdi. */
+export function stopRinging(): void {
+  void (async () => {
+    const instance = await ensurePlayer();
+    if (!instance) return;
+
+    try {
+      instance.loop = false;
+      instance.pause();
+      await instance.seekTo(0);
+    } catch {
+      // Player allaqachon yo'q qilingan bo'lishi mumkin.
+    }
+  })();
+}
+
+/**
  * Tebranish.
  *
  * Ovozdan KO'RA ishonchli: telefon cho'ntakda va jim rejimda bo'lsa

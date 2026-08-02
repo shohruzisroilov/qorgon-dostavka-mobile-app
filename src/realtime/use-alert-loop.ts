@@ -1,13 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
-import { playAlert } from './alert';
-
-/** Ovoz fayli ~1 soniya — orasini qoldiramiz, aks holda u o'zini bosardi. */
-const REPEAT_MS = 4_500;
+import { startRinging, stopRinging } from './alert';
 
 /**
- * Javobsiz buyurtma bor ekan, ovozni TAKRORLAB chaladi.
+ * Javobsiz buyurtma bor ekan, telefon UZLUKSIZ jiringlaydi.
  *
  * ══════════════════════════════════════════════════════════════════════
  *  NEGA HODISAGA EMAS, RO'YXAT HOLATIGA BOG'LANGAN
@@ -26,42 +23,28 @@ const REPEAT_MS = 4_500;
  * ══════════════════════════════════════════════════════════════════════
  *
  *  Fonda ovoz chalinmaydi: OS baribir uni to'xtatadi va batareya
- *  bekorga sarflanardi. Ilova ochilishi bilan sikl qaytadan boshlanadi.
+ *  bekorga sarflanardi. O'sha holatni tizim bildirishnomasi qoplaydi —
+ *  u 30 soniyalik ovoz bilan chiqadi (`orders` kanali). Ilova ochilishi
+ *  bilan jiringlash shu yerdan davom etadi.
  */
 export function useAlertLoop(pendingCount: number): void {
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  // Sonni ref'da ham saqlaymiz: `AppState` tinglovchisi bir marta
-  // o'rnatiladi va uning ichidagi qiymat eskirib qolmasligi kerak.
-  const pendingRef = useRef(pendingCount);
-  pendingRef.current = pendingCount;
-
   useEffect(() => {
-    const stop = () => {
-      if (timerRef.current !== null) {
-        clearInterval(timerRef.current);
-        timerRef.current = null;
-      }
+    const ringing = pendingCount > 0;
+
+    const sync = (appActive: boolean) => {
+      if (ringing && appActive) startRinging();
+      else stopRinging();
     };
 
-    const start = () => {
-      if (timerRef.current !== null || pendingRef.current === 0) return;
-
-      playAlert('new-order');
-      timerRef.current = setInterval(() => playAlert('new-order'), REPEAT_MS);
-    };
-
-    if (pendingCount > 0 && AppState.currentState === 'active') start();
-    else stop();
+    sync(AppState.currentState === 'active');
 
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') start();
-      else stop();
+      sync(state === 'active');
     });
 
     return () => {
       subscription.remove();
-      stop();
+      stopRinging();
     };
   }, [pendingCount]);
 }
