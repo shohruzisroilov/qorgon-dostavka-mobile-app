@@ -130,11 +130,11 @@ export default function OrderDetailScreen() {
 
           {/* ── Summa ──────────────────────────────────────────── */}
           <View style={styles.card}>
-            <Row label="Mahsulot" value={`${formatMoney(order.subtotalAmount)} so'm`} />
-            <Row label="Yetkazish" value={`${formatMoney(order.deliveryFee)} so'm`} />
+            <Row label="Mahsulotlar" value={`${formatMoney(order.subtotalAmount)} so'm`} />
+            <Row label="Dastavka haqqi" value={`${formatMoney(order.deliveryFee)} so'm`} />
             <View style={styles.divider} />
             <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>Jami</Text>
+              <Text style={styles.totalLabel}>Jami to&apos;lov</Text>
               <Text style={styles.totalValue}>{formatMoney(order.totalAmount)} so&apos;m</Text>
             </View>
           </View>

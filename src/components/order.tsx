@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { OrderStatus, type OrderDto } from '@/api/types';
@@ -96,6 +97,62 @@ export function Countdown({ seconds }: { seconds: number }) {
   );
 }
 
+// ── Summa taqsimoti ────────────────────────────────────────────────
+
+/**
+ * Mahsulot / yetkazish / jami — UCHALA qatori ham.
+ *
+ * ══════════════════════════════════════════════════════════════════════
+ *  Nega yagona summa yetarli emas
+ *
+ *  "251 000 so'm" uchala rol uchun ham boshqa ma'noni bildiradi:
+ *  mijoz qo'lida qancha pul tayyorlashini, do'kon mahsulot uchun
+ *  qancha olishini, kuryer esa o'ziga nima qolishini bilishi kerak.
+ *  Yagona raqamda bu farq yo'qoladi va odam har safar telefon qilib
+ *  aniqlashtiradi.
+ *
+ *  Shu sababli taqsimot ROLGA QARAB o'zgarmaydi — uchalasi ham AYNI
+ *  raqamlarni ko'radi. Aks holda nizoda kim nimani ko'rganini
+ *  isbotlab bo'lmasdi. Mini App'da ham shunday (`shared.tsx`).
+ * ══════════════════════════════════════════════════════════════════════
+ */
+export function MoneyBreakdown({ order }: { order: OrderDto }) {
+  return (
+    <View style={styles.money}>
+      <MoneyRow icon="bag-handle-outline" label="Mahsulotlar" value={order.subtotalAmount} />
+      <MoneyRow icon="bicycle-outline" label="Dastavka haqqi" value={order.deliveryFee} />
+      <View style={styles.moneyDivider} />
+      <MoneyRow icon="wallet-outline" label="Jami to'lov" value={order.totalAmount} emphasis />
+    </View>
+  );
+}
+
+function MoneyRow({
+  icon,
+  label,
+  value,
+  emphasis,
+}: {
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  label: string;
+  value: string;
+  emphasis?: boolean;
+}) {
+  const tint = emphasis ? Colors.brand : Colors.inkMuted;
+
+  return (
+    <View style={styles.moneyRow}>
+      <View style={styles.moneyLabel}>
+        <Ionicons name={icon} size={14} color={tint} />
+        <Text style={[styles.moneyLabelText, emphasis && styles.moneyEmphasis]}>{label}:</Text>
+      </View>
+      <Text style={[styles.moneyValue, emphasis && styles.moneyEmphasis]}>
+        {formatMoney(value)} so&apos;m
+      </Text>
+    </View>
+  );
+}
+
 // ── Buyurtma kartasi ───────────────────────────────────────────────
 
 export interface OrderCardProps {
@@ -138,12 +195,10 @@ export function OrderCard({ order, remainingSeconds, onPress, children }: OrderC
             keyinroq belgilaydi va nol summa "bepul" degan noto'g'ri
             taassurot qoldirardi.
           */}
-          {hasAmount ? (
-            <Text style={styles.metaAmount}>{formatMoney(order.totalAmount)} so&apos;m</Text>
-          ) : (
-            <Text style={styles.metaText}>Narx kelishilmoqda</Text>
-          )}
+          {hasAmount ? null : <Text style={styles.metaText}>Narx kelishilmoqda</Text>}
         </View>
+
+        {hasAmount ? <MoneyBreakdown order={order} /> : null}
 
         {order.cancelReason ? (
           <Text style={styles.cancelReason} numberOfLines={2}>
@@ -275,10 +330,48 @@ const styles = StyleSheet.create({
     color: Colors.inkFaint,
     fontSize: FontSize.caption,
   },
-  metaAmount: {
+
+  // Summa taqsimoti
+  money: {
+    backgroundColor: Colors.surfaceSunken,
+    borderRadius: Radius.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    marginTop: Spacing.sm,
+  },
+  moneyRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingVertical: 2,
+  },
+  moneyLabel: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    flexShrink: 1,
+  },
+  moneyLabelText: {
+    color: Colors.inkMuted,
+    fontSize: FontSize.label,
+  },
+  moneyValue: {
     color: Colors.ink,
     fontSize: FontSize.label,
-    fontWeight: '600',
+    // Uch qator raqam ustma-ust turadi — bir xil kenglik bo'lmasa
+    // ko'z ularni solishtira olmaydi.
+    fontVariant: ['tabular-nums'],
+  },
+  moneyEmphasis: {
+    color: Colors.brand,
+    fontWeight: '700',
+  },
+  moneyDivider: {
+    height: 1,
+    backgroundColor: Colors.border,
+    marginTop: Spacing.xs,
+    marginBottom: Spacing.xs,
   },
   cancelReason: {
     color: Colors.inkMuted,
