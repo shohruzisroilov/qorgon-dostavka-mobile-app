@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router, usePathname } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -5,26 +6,19 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { tapFeedback } from '@/realtime/alert';
 import { Colors, Radius, Spacing } from '@/theme/tokens';
 
-/**
- * Pastki navigatsiya.
- *
- * ══════════════════════════════════════════════════════════════════════
- *  Ekranning ASOSIY amali (buyurtma berish, ishni boshlash) sahifa
- *  ichida, tepada. Shuning uchun pastda faqat navigatsiya qoladi va u
- *  to'liq shu vazifaga bag'ishlanadi.
- *
- *  Expo Router'ning `Tabs` navigatorini ISHLATMAYMIZ: u faqat
- *  `(tabs)` guruhidagi ekranlarni boshqaradi, bizda esa tab
- *  ostidagi ekranlar (buyurtma tafsiloti, balans, profil tahriri)
- *  bir xil stack'da yashaydi va tab paneli ular ustida ko'rinmasligi
- *  kerak. Oddiy panel bu talabni to'g'ridan-to'g'ri ifodalaydi.
- * ══════════════════════════════════════════════════════════════════════
- */
+type IconName = keyof typeof Ionicons.glyphMap;
 
-const TABS = [
-  { path: '/home', label: 'Asosiy', icon: '⌂' },
-  { path: '/history', label: 'Tarix', icon: '◷' },
-  { path: '/profile', label: 'Profil', icon: '☺' },
+interface TabItem {
+  path: '/home' | '/history' | '/profile';
+  label: string;
+  activeIcon: IconName;
+  inactiveIcon: IconName;
+}
+
+const TABS: readonly TabItem[] = [
+  { path: '/home', label: 'Asosiy', activeIcon: 'home', inactiveIcon: 'home-outline' },
+  { path: '/history', label: 'Tarix', activeIcon: 'time', inactiveIcon: 'time-outline' },
+  { path: '/profile', label: 'Profil', activeIcon: 'person', inactiveIcon: 'person-outline' },
 ] as const;
 
 /** Panel ko'rinadigan ekranlar — qolganlarida u chizilmaydi. */
@@ -40,6 +34,7 @@ export function TabBar() {
       <View style={styles.row}>
         {TABS.map((tab) => {
           const active = pathname === tab.path;
+          const iconName = active ? tab.activeIcon : tab.inactiveIcon;
 
           return (
             <Pressable
@@ -50,14 +45,15 @@ export function TabBar() {
               onPress={() => {
                 if (active) return;
                 tapFeedback();
-                // `replace` — tab'lar orasida o'tish tarix to'plamasin.
-                // Aks holda "orqaga" tugmasi foydalanuvchini o'zi
-                // bosgan tab'lar bo'ylab teskari yurgizardi.
                 router.replace(tab.path);
               }}
               style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
               <View style={[styles.iconWrap, active && styles.iconWrapActive]}>
-                <Text style={[styles.icon, active && styles.iconActive]}>{tab.icon}</Text>
+                <Ionicons
+                  name={iconName}
+                  size={22}
+                  color={active ? Colors.brand : Colors.inkMuted}
+                />
               </View>
               <Text style={[styles.label, active && styles.labelActive]}>{tab.label}</Text>
             </Pressable>
@@ -71,47 +67,45 @@ export function TabBar() {
 const styles = StyleSheet.create({
   bar: {
     backgroundColor: Colors.surface,
-    borderTopColor: Colors.border,
+    borderTopColor: 'rgba(255, 255, 255, 0.08)',
     borderTopWidth: 1,
   },
   row: {
     flexDirection: 'row',
-    alignItems: 'stretch',
-    paddingTop: Spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    paddingTop: Spacing.xs,
+    paddingBottom: Spacing.xs,
     paddingHorizontal: Spacing.md,
   },
   tab: {
     flex: 1,
     alignItems: 'center',
-    gap: 4,
-    paddingVertical: 4,
+    justifyContent: 'center',
+    gap: 2,
+    paddingVertical: 2,
   },
   iconWrap: {
-    width: 56,
+    width: 52,
     height: 30,
     borderRadius: Radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   iconWrapActive: {
-    backgroundColor: 'rgba(30, 136, 229, 0.18)',
-  },
-  icon: {
-    color: Colors.inkMuted,
-    fontSize: 20,
-  },
-  iconActive: {
-    color: Colors.brand,
+    backgroundColor: 'rgba(30, 136, 229, 0.16)',
   },
   label: {
     color: Colors.inkMuted,
-    fontSize: 11,
+    fontSize: 12,
+    fontWeight: '500',
   },
   labelActive: {
     color: Colors.brand,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   pressed: {
-    opacity: 0.6,
+    opacity: 0.7,
+    transform: [{ scale: 0.96 }],
   },
 });
