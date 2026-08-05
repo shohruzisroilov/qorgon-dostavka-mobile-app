@@ -116,8 +116,8 @@ export function CustomerDashboard({
               // Tugmani shunchaki yashirish "nega yo'q?" degan savol
               // qoldiradi va mijoz administratorga qo'ng'iroq qiladi.
               <Text style={styles.cancelBlocked}>
-                Do&apos;kon summani kiritdi — bekor qilish uchun do&apos;kon bilan
-                bog&apos;laning.
+                Do&apos;kon buyurtma summasini kiritdi. Bekor qilishni istasangiz
+                do&apos;kon bilan bog&apos;laning.
               </Text>
             )}
           </OrderCard>
