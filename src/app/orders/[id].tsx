@@ -74,10 +74,10 @@ export default function OrderDetailScreen() {
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.card}>
             <View style={styles.cardHeader}>
-              <Text style={styles.status}>{statusLabel(order.status)}</Text>
-              <StatusBadge status={order.status} />
+              <Text style={styles.status}>{statusLabel(order.status, order.pickedUpAt)}</Text>
+              <StatusBadge status={order.status} pickedUpAt={order.pickedUpAt} />
             </View>
-            <RelayStrip status={order.status} />
+            <RelayStrip status={order.status} pickedUpAt={order.pickedUpAt} />
           </View>
 
           {order.cancelReason ? (

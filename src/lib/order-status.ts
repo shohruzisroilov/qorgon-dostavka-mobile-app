@@ -47,11 +47,17 @@ export const TONE_COLOR: Record<StatusTone, string> = {
 };
 
 /** Noma'lum status kelsa xom qiymat qaytadi — yordam so'raganda foydali. */
-export function statusLabel(status: OrderStatus): string {
+export function statusLabel(status: OrderStatus, pickedUpAt?: string | null): string {
+  if (status === OrderStatus.IN_PROGRESS) {
+    return pickedUpAt ? "Yo'lda" : "Do'konga ketyapti";
+  }
   return STATUS_LABEL[status] ?? status;
 }
 
-export function statusTone(status: OrderStatus): StatusTone {
+export function statusTone(status: OrderStatus, pickedUpAt?: string | null): StatusTone {
+  if (status === OrderStatus.IN_PROGRESS && !pickedUpAt) {
+    return 'wait';
+  }
   return STATUS_TONE[status] ?? 'wait';
 }
 
@@ -69,7 +75,7 @@ export const RELAY_LABELS = ['Mijoz', "Do'kon", 'Kuryer', "Yo'lda", 'Yetkazildi'
  * buyurtma qayerda to'xtaganini bilsak o'sha yergacha, bilmasak —
  * do'kon bosqichigacha.
  */
-export function activeSegment(status: OrderStatus): number {
+export function activeSegment(status: OrderStatus, pickedUpAt?: string | null): number {
   switch (status) {
     case OrderStatus.NEW:
     case OrderStatus.WAITING_FOR_STORE:
@@ -79,7 +85,7 @@ export function activeSegment(status: OrderStatus): number {
     case OrderStatus.COURIER_ASSIGNED:
       return 3;
     case OrderStatus.IN_PROGRESS:
-      return 4;
+      return pickedUpAt ? 4 : 3;
     case OrderStatus.COMPLETED:
       return 5;
     default:

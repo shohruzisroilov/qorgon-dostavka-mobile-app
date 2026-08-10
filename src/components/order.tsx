@@ -21,14 +21,14 @@ import { Colors, FontSize, Radius, Spacing } from '@/theme/tokens';
 
 // ── Status ─────────────────────────────────────────────────────────
 
-export function StatusBadge({ status }: { status: OrderStatus }) {
-  const color = TONE_COLOR[statusTone(status)];
+export function StatusBadge({ status, pickedUpAt }: { status: OrderStatus; pickedUpAt?: string | null }) {
+  const color = TONE_COLOR[statusTone(status, pickedUpAt)];
 
   return (
     <View style={[styles.badge, { borderColor: color }]}>
       <View style={[styles.badgeDot, { backgroundColor: color }]} />
       <Text style={[styles.badgeText, { color }]} numberOfLines={1}>
-        {statusLabel(status)}
+        {statusLabel(status, pickedUpAt)}
       </Text>
     </View>
   );
@@ -48,9 +48,9 @@ export function OrderCode({ code }: { code: string }) {
  * jarayonning QAYSI QISMIDA turganini aytmaydi. Chiziq esa buni bir
  * qarashda beradi — nechta bosqich o'tildi, nechtasi qoldi.
  */
-export function RelayStrip({ status }: { status: OrderStatus }) {
+export function RelayStrip({ status, pickedUpAt }: { status: OrderStatus; pickedUpAt?: string | null }) {
   const cancelled = status === OrderStatus.CANCELLED;
-  const active = cancelled ? 0 : activeSegment(status);
+  const active = cancelled ? 0 : activeSegment(status, pickedUpAt);
 
   return (
     <View style={styles.relay}>
@@ -179,14 +179,14 @@ export function OrderCard({ order, remainingSeconds, onPress, children }: OrderC
           <OrderCode code={order.orderCode} />
           {showTimer ? <Countdown seconds={remainingSeconds} /> : null}
           <View style={styles.flex} />
-          <StatusBadge status={order.status} />
+          <StatusBadge status={order.status} pickedUpAt={order.pickedUpAt} />
         </View>
 
         <Text style={styles.storeName} numberOfLines={2}>
           {order.storeName}
         </Text>
 
-        <RelayStrip status={order.status} />
+        <RelayStrip status={order.status} pickedUpAt={order.pickedUpAt} />
 
         <View style={styles.cardMeta}>
           <Text style={styles.metaText}>{formatTime(order.createdAt)}</Text>
