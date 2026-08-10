@@ -103,9 +103,9 @@ export default function ProfileScreen() {
             ) : null}
           </View>
 
-          {/* Telefon va Rol badges */}
-          <View style={styles.detailsRow}>
-            {user.phoneNumber ? (
+          {/* Telefon */}
+          {user.phoneNumber ? (
+            <View style={styles.detailsRow}>
               <Pressable
                 accessibilityRole="button"
                 hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
@@ -118,12 +118,8 @@ export default function ProfileScreen() {
                   📞 {formatUzPhone(user.phoneNumber)}
                 </Text>
               </Pressable>
-            ) : null}
-
-            <View style={styles.roleBadge}>
-              <Text style={styles.roleBadgeText}>{roleLabel(role.role)}</Text>
             </View>
-          </View>
+          ) : null}
         </View>
 
         {/* ── Menyular ────────────────────────────────────────── */}
