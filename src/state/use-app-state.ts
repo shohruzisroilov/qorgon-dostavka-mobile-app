@@ -275,6 +275,8 @@ export function useOrderActions() {
     confirmOrder: (orderId: string) => run(() => orders.confirmOrder(orderId)),
     markOrderReady: (orderId: string, subtotalAmount?: string) =>
       run(() => orders.markOrderReady(orderId, subtotalAmount)),
+    updateOrderSubtotal: (orderId: string, subtotalAmount: string) =>
+      run(() => orders.updateOrderSubtotal(orderId, subtotalAmount)),
     rejectOrder: (orderId: string, reason: string) =>
       run(() => orders.rejectOrder(orderId, reason)),
     setStoreOpen: (isOpen: boolean) => run(() => workspace.setStoreOpen(isOpen)),

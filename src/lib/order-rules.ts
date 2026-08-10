@@ -55,3 +55,23 @@ export function canCustomerCancelOrder(order: {
   // qolmasligi kerak. Shuning uchun status yolg'iz yetarli emas.
   return !hasStoreSetAmount(order.subtotalAmount);
 }
+
+/**
+ * Do'konchi buyurtmani rad eta / bekor qila oladimi?
+ *
+ * Do'konchi faqat MAHSULOT SUMMASINI KIRITGUNGA QADAR buyurtmani
+ * bekor/rad eta oladi. Summa kiritilgandan keyin do'konchi buyurtmani
+ * bekor qila olmaydi.
+ */
+export function canStoreCancelOrder(order: {
+  status: OrderStatus;
+  subtotalAmount?: Amount;
+}): boolean {
+  const isCancelableStatus =
+    order.status === OrderStatus.WAITING_FOR_STORE ||
+    order.status === OrderStatus.STORE_ACCEPTED;
+
+  if (!isCancelableStatus) return false;
+
+  return !hasStoreSetAmount(order.subtotalAmount);
+}

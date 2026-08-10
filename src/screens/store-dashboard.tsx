@@ -8,7 +8,7 @@ import { Sheet } from '@/components/sheet';
 import { EmptyState } from '@/components/states';
 import { DangerButton, Field, PrimaryButton, SecondaryButton } from '@/components/ui';
 import { formatMoney, formatMoneyInput, formatPhone, normalizeMoneyInput } from '@/lib/format';
-import { hasStoreSetAmount } from '@/lib/order-rules';
+import { canStoreCancelOrder, hasStoreSetAmount } from '@/lib/order-rules';
 import { tapFeedback } from '@/realtime/alert';
 import { useAlertLoop } from '@/realtime/use-alert-loop';
 import type { AppState, useOrderActions } from '@/state/use-app-state';
@@ -45,6 +45,7 @@ export function StoreDashboard({
   timers: Record<string, number>;
 }) {
   const [readyTarget, setReadyTarget] = useState<OrderDto | null>(null);
+  const [editSubtotalTarget, setEditSubtotalTarget] = useState<OrderDto | null>(null);
   const [rejectTarget, setRejectTarget] = useState<OrderDto | null>(null);
 
   const store = app.storeData;
@@ -165,16 +166,19 @@ export function StoreDashboard({
                     order={order}
                     loading={actions.loading}
                     onMarkReady={() => setReadyTarget(order)}
+                    onEditSubtotal={() => setEditSubtotalTarget(order)}
                     onRecall={() => {
                       tapFeedback();
                       void actions.markOrderReady(order.id);
                     }}
                   />
-                  <DangerButton
-                    label="Buyurtmani bekor qilish"
-                    disabled={actions.loading}
-                    onPress={() => setRejectTarget(order)}
-                  />
+                  {canStoreCancelOrder(order) ? (
+                    <DangerButton
+                      label="Buyurtmani bekor qilish"
+                      disabled={actions.loading}
+                      onPress={() => setRejectTarget(order)}
+                    />
+                  ) : null}
                 </OrderCard>
               ))}
             </View>
@@ -190,6 +194,17 @@ export function StoreDashboard({
           const target = readyTarget;
           setReadyTarget(null);
           if (target) void actions.markOrderReady(target.id, amount);
+        }}
+      />
+
+      <EditSubtotalSheet
+        order={editSubtotalTarget}
+        loading={actions.loading}
+        onClose={() => setEditSubtotalTarget(null)}
+        onSubmit={(amount) => {
+          const target = editSubtotalTarget;
+          setEditSubtotalTarget(null);
+          if (target) void actions.updateOrderSubtotal(target.id, amount);
         }}
       />
 
@@ -221,11 +236,13 @@ function StoreOrderActions({
   order,
   loading,
   onMarkReady,
+  onEditSubtotal,
   onRecall,
 }: {
   order: OrderDto;
   loading: boolean;
   onMarkReady: () => void;
+  onEditSubtotal: () => void;
   /** Summa allaqachon kiritilgan — oynasiz, to'g'ridan-to'g'ri chaqirish. */
   onRecall: () => void;
 }) {
@@ -268,28 +285,39 @@ function StoreOrderActions({
     return <Text style={styles.searching}>Kuryer qidirilmoqda…</Text>;
   }
 
+  const canEditAmount = !order.pickedUpAt && (order.status !== OrderStatus.STORE_ACCEPTED || order.courierSearchFailedAt);
+
   if (order.courierName) {
     return (
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: Spacing.xs, marginTop: Spacing.xs }}>
-        <Text style={[styles.hint, { flex: 1 }]} numberOfLines={2}>
-          Kuryer: {order.courierName}
-        </Text>
-        {order.courierPhone ? (
-          <Pressable
-            accessibilityRole="button"
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            onPress={() => {
-              tapFeedback();
-              void Linking.openURL(`tel:${order.courierPhone}`).catch(() => undefined);
-            }}
-            style={({ pressed }) => [styles.phoneButton, pressed && styles.pressed]}>
-            <Text style={styles.phoneButtonText} selectable>
-              📞 {formatPhone(order.courierPhone)}
-            </Text>
-          </Pressable>
+      <View style={{ gap: Spacing.xs, marginTop: Spacing.xs }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: Spacing.xs }}>
+          <Text style={[styles.hint, { flex: 1 }]} numberOfLines={2}>
+            Kuryer: {order.courierName}
+          </Text>
+          {order.courierPhone ? (
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              onPress={() => {
+                tapFeedback();
+                void Linking.openURL(`tel:${order.courierPhone}`).catch(() => undefined);
+              }}
+              style={({ pressed }) => [styles.phoneButton, pressed && styles.pressed]}>
+              <Text style={styles.phoneButtonText} selectable>
+                📞 {formatPhone(order.courierPhone)}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+        {canEditAmount ? (
+          <SecondaryButton label="Summani o'zgartirish" loading={loading} onPress={onEditSubtotal} />
         ) : null}
       </View>
     );
+  }
+
+  if (canEditAmount) {
+    return <SecondaryButton label="Summani o'zgartirish" loading={loading} onPress={onEditSubtotal} />;
   }
 
   return null;
@@ -420,6 +448,60 @@ function ReadySheet({
         disabled={!canSubmit}
         onPress={() => {
           const value = alreadySet ? undefined : normalized;
+          setAmount('');
+          onSubmit(value);
+        }}
+      />
+      <SecondaryButton label="Bekor qilish" onPress={close} />
+    </Sheet>
+  );
+}
+
+/** Summani to'g'rilash oynasi (kuryer mahsulotni olgunga qadar). */
+function EditSubtotalSheet({
+  order,
+  loading,
+  onClose,
+  onSubmit,
+}: {
+  order: OrderDto | null;
+  loading: boolean;
+  onClose: () => void;
+  onSubmit: (amount: string) => void;
+}) {
+  const [amount, setAmount] = useState('');
+
+  const currentSubtotal = order?.subtotalAmount ? formatMoneyInput(String(order.subtotalAmount)) : '';
+  const normalized = normalizeMoneyInput(amount || currentSubtotal);
+  const canSubmit = Number(normalized) > 0;
+
+  const close = () => {
+    setAmount('');
+    onClose();
+  };
+
+  return (
+    <Sheet
+      visible={order !== null}
+      title="Summani o'zgartirish"
+      subtitle={order ? `Kod: #${order.orderCode} · Joriy: ${formatMoney(order.subtotalAmount)} so'm` : undefined}
+      onClose={close}>
+      <Field
+        label="Yangi mahsulot summasi"
+        placeholder={currentSubtotal || '0'}
+        value={amount}
+        keyboardType="number-pad"
+        editable={!loading}
+        hint="Kuryer mahsulotni olgunga qadar summani to'g'rilashingiz mumkin"
+        onChangeText={(value) => setAmount(formatMoneyInput(value))}
+      />
+
+      <PrimaryButton
+        label="Saqlash va yangilash"
+        loading={loading}
+        disabled={!canSubmit}
+        onPress={() => {
+          const value = normalized;
           setAmount('');
           onSubmit(value);
         }}

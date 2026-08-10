@@ -84,6 +84,13 @@ export async function markOrderReady(orderId: string, subtotalAmount?: string): 
   });
 }
 
+export async function updateOrderSubtotal(orderId: string, subtotalAmount: string): Promise<void> {
+  await authedRequest<void>(`/orders/${orderId}/subtotal`, {
+    method: 'POST',
+    body: { subtotalAmount },
+  });
+}
+
 export async function rejectOrder(orderId: string, reason: string): Promise<void> {
   await authedRequest<void>(`/orders/${orderId}/reject`, {
     method: 'POST',
