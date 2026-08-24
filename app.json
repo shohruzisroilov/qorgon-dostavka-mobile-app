@@ -13,7 +13,7 @@
     },
     "android": {
       "package": "uz.qorgondastavka.app",
-      "versionCode": 5,
+      "versionCode": 7,
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#0A78F2",
